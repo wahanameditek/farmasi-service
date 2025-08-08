@@ -8,22 +8,20 @@ build-deploy:
   before_script:
     - echo "@adameds:registry=https://gitlab.com/api/v4/groups/93029767/-/packages/npm/" >> .npmrc
     - echo "//gitlab.com/api/v4/groups/93029767/-/packages/npm/:_authToken=$AUTH_TOKEN" >> .npmrc
-    - docker compose --env-file /home/env/.env.farmasi down --rmi all
   only:
     - dev-deployment
   script:
-    - docker compose --env-file /home/env/.env.farmasi up -d
+    - docker compose --env-file /home/env/.env.farmasi up --build -d
 
-build-prod:
+build-staging:
   stage: build-deploy
   tags:
-    - production
+    - staging
   before_script:
     - echo "@adameds:registry=https://gitlab.com/api/v4/groups/93029767/-/packages/npm/" >> .npmrc
     - echo "//gitlab.com/api/v4/groups/93029767/-/packages/npm/:_authToken=$AUTH_TOKEN" >> .npmrc
-    - docker compose -f prod-compose.yml --env-file /home/gitlab-runner/adameds/.env.farmasi down --rmi all
   only:
-    - prod-deployment
+    - staging
   script:
-    - docker compose -f prod-compose.yml --env-file /home/gitlab-runner/adameds/.env.farmasi up -d
+    - docker compose --env-file /home/env/.env.farmasi up -d
 
