@@ -36,7 +36,7 @@ export default class PenjualanObatController {
 
       res
         .status(200)
-        .json(successResponse("Penjualan obat berhasil dibatalkan", result));
+        .json(successResponse("Penjualan obat berhasil dibatalkan"));
     } catch (error) {
       nextFunction(error);
     }

@@ -52,14 +52,10 @@ export default class PenjualanObatRepository {
   }
 
   static async updateOtc(dataToUpdate, uuid, transaction) {
-    // Terima 3 argumen
-    // Hapus data yang tidak perlu di-update
     delete dataToUpdate.uuid;
-    delete dataToUpdate.alasan_batal; // Hapus ini jika alasan_batal ada di 'fieldsToUpdate'
 
-    // Gunakan 'dataToUpdate' langsung
     const [affectedRows] = await PenjualanObatModel.update(dataToUpdate, {
-      where: { uuid: uuid }, // Gunakan 'uuid' dari argumen terpisah
+      where: { uuid: uuid },
       transaction,
     });
     return affectedRows;
@@ -101,7 +97,6 @@ export default class PenjualanObatRepository {
     ];
 
     if (transaction) {
-      // Ambil dan LOCK header-nya dulu
       const penjualanHeader = await PenjualanObatModel.findOne({
         where: { uuid },
         transaction,
@@ -110,7 +105,6 @@ export default class PenjualanObatRepository {
 
       if (!penjualanHeader) return null;
 
-      // Ambil relasinya secara terpisah
       const items = await penjualanHeader.getItems({
         attributes: {
           exclude: ["deleted_at", "created_at", "updated_at", "id"],
@@ -131,14 +125,12 @@ export default class PenjualanObatRepository {
       });
       const lokasiStok = await penjualanHeader.getLokasi_stok({ transaction });
 
-      // Gabungkan hasilnya
       const result = penjualanHeader.toJSON();
       result.items = items.map((i) => i.toJSON());
       result.lokasi_stok = lokasiStok ? lokasiStok.toJSON() : null;
 
       return result;
     } else {
-      // Alur normal (tanpa lock)
       return await PenjualanObatModel.findOne({
         where: { uuid: uuid },
         attributes: {
@@ -148,57 +140,6 @@ export default class PenjualanObatRepository {
       });
     }
   }
-
-  //   static async getOtcByUuid(req) {
-  //     return await PenjualanObatModel.findOne({
-  //       where: {
-  //         uuid: req.uuid,
-  //       },
-  //       attributes: {
-  //         exclude: [
-  //           "deleted_at",
-  //           "created_at",
-  //           "updated_at",
-  //         //   "status",
-  //           "faskes_uuid",
-  //           "id",
-  //         ],
-  //       },
-  //       include: [
-  //         {
-  //           model: ItemPenjualanObatModel,
-  //           as: "items",
-  //           attributes: {
-  //             exclude: ["deleted_at", "created_at", "updated_at"],
-  //           },
-  //           include: [
-  //             {
-  //               model: JenisStokModel,
-  //               as: "jenis_stok",
-  //               attributes: ["uuid", "name"],
-  //             },
-  //             {
-  //               model: ItemMedisModel,
-  //               as: "item_medis",
-  //               attributes: ["uuid", "name", "satuan_penggunaan_uuid"],
-  //               include: [
-  //                 {
-  //                   model: SatuanModel,
-  //                   as: "satuan_penggunaan",
-  //                   attributes: ["name"],
-  //                 },
-  //               ],
-  //             },
-  //           ],
-  //         },
-  //         {
-  //           model: LokasiStokModel,
-  //           as: "lokasi_stok",
-  //           attributes: ["uuid", "name"],
-  //         },
-  //       ],
-  //     });
-  //   }
 
   static async getAllCatatanStok(req) {
     return await ItemPenjualanObatModel.findAll({
