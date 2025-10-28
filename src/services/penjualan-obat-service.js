@@ -13,10 +13,6 @@ import { INVENTORY_URL, REKAM_MEDIS_URL } from "../helpers/constants.js";
 import InternalServerException from "../errors/internal-server-exception.js";
 import { uuidv7 } from "uuidv7";
 import NotfoundException from "../errors/notfound-exception.js";
-import {
-  ItemPenjualanObatModel,
-  PenjualanObatModel,
-} from "@adameds/model-sdk/farmasi";
 
 export default class PenjualanObatService {
   static async create(data, author, token) {
@@ -24,9 +20,9 @@ export default class PenjualanObatService {
 
     const faskesUuid = author.faskesUuid;
     let transaction;
-    let inventoryReducedItems = [];
 
     try {
+      transaction = await sequelizeInstance.transaction();
       const stockUuids = data.items.map((item) => item.stock_uuid);
       if (stockUuids.length === 0) {
         throw new BadRequestException("Item obat tidak ditemukan di stok.");
@@ -39,7 +35,6 @@ export default class PenjualanObatService {
       const stockMap = new Map(
         stockDetails.map((stock) => [stock.uuid, stock])
       );
-
       const penjualanUuid = uuidv7();
       const konfigurasiHarga = await KonfigurasiHargaRepository.get(faskesUuid);
 
@@ -110,66 +105,52 @@ export default class PenjualanObatService {
         items: undefined,
       };
 
-      const reduceApiCalls = processedItems.map((item) => {
-        const payload = {
-          jenis_stok_uuid: item.jenis_stok_uuid,
-          item_uuid: item.item_medis_uuid,
-          quantity: item.qty,
-          lokasi_stok_uuid: data.lokasi_stok_uuid,
-          sumber_mutasi: "pelayanan",
-          kode_referensi: initialData.no_transaksi,
-        };
-        return axiosInstance.post(
-          `${INVENTORY_URL}/inventory/stok/reduce`,
-          payload,
-          {
-            headers: { Authorization: token },
-          }
-        );
-      });
-
-      await Promise.all(reduceApiCalls);
-      inventoryReducedItems = processedItems;
-
       transaction = await sequelizeInstance.transaction();
 
-      await PenjualanObatRepository.createOtc(initialData, transaction);
+      const penjualan = await PenjualanObatRepository.createOtc(
+        initialData,
+        transaction
+      );
 
       for (const itemData of processedItems) {
+        const mutasiData = {
+          faskes_uuid: faskesUuid,
+          petugas: author.username,
+          kode_referensi: initialData.no_transaksi,
+          keterangan_prefix: `Penjualan OTC: ${initialData.no_transaksi}`,
+        };
+
+        const catatanStok = await StockMedisRepository.reduceQuantity(
+          {
+            item_medis_uuid: itemData.item_medis_uuid,
+            jenis_stok_uuid: itemData.jenis_stok_uuid,
+            quantity: itemData.qty,
+            metode_pemotongan_stok: konfigurasiHarga.metode_pemotongan_stok,
+            name: itemData.name,
+            lokasi_stok_uuid: penjualan.lokasi_stok_uuid,
+          },
+          mutasiData,
+          transaction
+        );
+
+        itemData.catatan_stok = catatanStok;
+
         await PenjualanObatRepository.createOtcItem(itemData, transaction);
       }
 
+      await PenjualanObatRepository.updateOtc(
+        { total_harga: totalHargaCalculated },
+        penjualanUuid,
+        transaction
+      );
+
       await transaction.commit();
 
+      initialData.total_harga = totalHargaCalculated;
       return initialData;
     } catch (error) {
       if (transaction) await transaction.rollback();
 
-      if (inventoryReducedItems.length > 0) {
-        try {
-          const compensationPayload = {
-            sumber_mutasi: "pelayanan",
-            kode_referensi: data.no_transaksi,
-            items: inventoryReducedItems.map((item) => ({
-              item_uuid: item.item_medis_uuid,
-              lokasi_stok_uuid: data.lokasi_stok_uuid,
-              jenis_stok_uuid: item.jenis_stok_uuid,
-              quantity: item.qty,
-              exp_date: item.exp_date || null,
-              harga_satuan: item.harga_satuan || 0,
-            })),
-          };
-          axiosInstance.post(
-            `${INVENTORY_URL}"/inventory/stok/increase"`,
-            compensationPayload,
-            {
-              headers: { Authorization: token },
-            }
-          );
-        } catch (compError) {
-          console.error("Compensation error:", compError);
-        }
-      }
       throw error;
     }
   }
