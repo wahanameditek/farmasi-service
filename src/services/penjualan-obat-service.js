@@ -99,6 +99,7 @@ export default class PenjualanObatService {
         ...data,
         uuid: penjualanUuid,
         total_item: processedItems.length,
+        tanggal_pembelian: toEpochDate(new Date()),
         total_harga: totalHargaCalculated,
         status: "belum_lunas",
         faskes_uuid: faskesUuid,
