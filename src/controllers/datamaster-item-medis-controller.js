@@ -2,6 +2,7 @@ import DatamasterItemMedisService from "../services/datamaster-item-medis-servic
 import successResponse from "../responses/success-response.js";
 import Utils from "../helpers/utils.js";
 import DatamasterSatuanService from "../services/datamaster-satuan-service.js";
+import BadRequestException from "../errors/bad-request-exception.js";
 
 export default class DatamasterItemMedisController {
   static async create(req, res, nextFunction) {
