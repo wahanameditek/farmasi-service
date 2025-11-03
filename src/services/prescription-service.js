@@ -50,7 +50,6 @@ export default class PrescriptionService {
   static async orderObat(req) {
     req.order_status = 1;
     const transaction = await sequelizeInstance.transaction();
-    console.log("req", req);
     // generate no prescription
     req.no_resep = Utils.generate4Code("RSP");
 
@@ -66,7 +65,6 @@ export default class PrescriptionService {
       jenis_lokasi: "depo",
       limit: 100,
     });
-    console.log("lokasiStocks", lokasiStocks);
 
     if (!lokasiStocks) {
       throw new InternalServerException("lokasi stok belum di set");
@@ -92,7 +90,6 @@ export default class PrescriptionService {
         req,
         transaction
       );
-      console.log("prescription from service", prescription);
       const prescription_uuid = prescription.dataValues.uuid;
       prescription.dataValues.obat = [];
 
@@ -135,12 +132,9 @@ export default class PrescriptionService {
           }
         }
       }
-      console.log("presception", prescription_uuid);
-      console.log("session", req.session_uuid);
+
       // insert into rekam medis
       try {
-        console.log("presception", prescription_uuid);
-        console.log("session", req.session_uuid);
         await axiosInstance.post(
           `${REKAM_MEDIS_URL}/rekam-medis/order-obat`,
           {
@@ -155,17 +149,14 @@ export default class PrescriptionService {
         );
       } catch (error) {
         if (error.response) {
-          console.error("error response rekam medis", error.response);
           throw new InternalServerException(
             "[SERVER REKAM MEDIS]: " + error.response.data.message
           );
         } else if (error.request) {
-          console.error("error response rekam medis", error.response);
           throw new InternalServerException(
             "Tidak ada respons dari server rekam medis"
           );
         } else {
-          console.error("error response rekam medis", error.response);
           throw new InternalServerException(
             "Kesalahan saat menyiapkan permintaan rekam medis"
           );
