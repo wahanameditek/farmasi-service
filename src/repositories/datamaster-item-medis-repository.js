@@ -117,7 +117,7 @@ export default class DataMasterItemMedisRepository {
           attributes: ["name"],
         },
       ],
-      order: [["created_at", "DESC"]],
+      order: [["created_at", "DESC"], ["uuid", "ASC"]],
     };
 
     if (req.jenis_item) {
@@ -417,8 +417,10 @@ export default class DataMasterItemMedisRepository {
     });
   }
 
-  static async bulkCreate(req, transaction) {
-    return await ItemMedisModel.bulkCreate(req, { transaction });
+static bulkCreate(req) {
+    return ItemMedisModel.bulkCreate(req, {
+      individualHooks: true,
+    });
   }
 
   static async bulkInsertJenisStok(req, transaction) {

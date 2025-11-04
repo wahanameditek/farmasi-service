@@ -21,7 +21,7 @@ export default class DataMasterIngredientRepository {
           [Op.is]: null,
         },
       },
-      order: [["created_at", "DESC"]],
+      order: [["created_at", "DESC"], ["uuid", "ASC"]],
     };
 
     return Pagination.init(IngredientModel, req, option);
@@ -68,7 +68,9 @@ export default class DataMasterIngredientRepository {
     return affectedRow;
   }
 
-  static async bulkCreate(req) {
-    return await IngredientModel.bulkCreate(req);
-  }
+  static bulkCreate(req) {
+      return IngredientModel.bulkCreate(req, {
+        individualHooks: true,
+      });
+    }
 }
