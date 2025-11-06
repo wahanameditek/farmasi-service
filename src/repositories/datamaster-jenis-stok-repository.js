@@ -23,7 +23,7 @@ export default class DataMasterJenisStokRepository {
           [Op.is]: null,
         },
       },
-      order: [["created_at", "DESC"]],
+      order: [["created_at", "DESC"], ["uuid", "ASC"]],
     };
 
     return Pagination.init(JenisStokModel, req, option);
@@ -82,7 +82,9 @@ export default class DataMasterJenisStokRepository {
     });
   }
 
-  static bulkCreate(data) {
-    return JenisStokModel.bulkCreate(data);
-  }
+  static bulkCreate(req) {
+      return JenisStokModel.bulkCreate(req, {
+        individualHooks: true,
+      });
+    }
 }

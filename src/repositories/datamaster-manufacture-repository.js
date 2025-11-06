@@ -50,7 +50,7 @@ export default class DataMasterManufactureRepository {
           attributes: ["code", "name"],
         },
       ],
-      order: [["created_at", "DESC"]],
+      order: [["created_at", "DESC"], ["uuid", "ASC"]],
     };
 
     return Pagination.init(ManufactureModel, req, option);
@@ -102,7 +102,9 @@ export default class DataMasterManufactureRepository {
     });
   }
 
-  static bulkCreate(data) {
-    return ManufactureModel.bulkCreate(data);
-  }
+  static bulkCreate(req) {
+      return ManufactureModel.bulkCreate(req, {
+        individualHooks: true,
+      });
+    }
 }

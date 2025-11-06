@@ -23,7 +23,10 @@ export default class DatamasterBentukSediaanRepository {
           [Op.is]: null,
         },
       },
-      order: [["created_at", "DESC"]],
+      order: [
+        ["created_at", "DESC"],
+        ["uuid", "ASC"],
+      ],
     };
 
     return Pagination.init(BentukSediaanModel, req, option);
@@ -83,7 +86,9 @@ export default class DatamasterBentukSediaanRepository {
     });
   }
 
-  static bulkCreate(data) {
-    return BentukSediaanModel.bulkCreate(data);
+  static bulkCreate(req) {
+    return BentukSediaanModel.bulkCreate(req, {
+      individualHooks: true,
+    });
   }
 }

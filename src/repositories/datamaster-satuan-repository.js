@@ -19,7 +19,7 @@ export default class DataMasterSatuanRepository {
           [Op.is]: null,
         },
       },
-      order: [["created_at", "DESC"]],
+      order: [["created_at", "DESC"], ["uuid", "ASC"]],
     };
 
     return Pagination.init(SatuanModel, req, option);
@@ -77,9 +77,11 @@ export default class DataMasterSatuanRepository {
     });
   }
 
-  static async bulkCreate(data) {
-    return await SatuanModel.bulkCreate(data);
-  }
+ static bulkCreate(req) {
+     return SatuanModel.bulkCreate(req, {
+       individualHooks: true,
+     });
+   }
 
   static async getUuidesByCodes(codes, faskesUuid) {
     return await SatuanModel.findAll({

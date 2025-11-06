@@ -33,7 +33,7 @@ export default class DataMasterLokasiStokRepository {
           [Op.is]: null,
         },
       },
-      order: [["created_at", "DESC"]],
+      order: [["created_at", "DESC"], ["uuid", "ASC"]],
     };
 
     return Pagination.init(LokasiStokModel, req, option);
@@ -82,7 +82,9 @@ export default class DataMasterLokasiStokRepository {
     return affectedRow;
   }
 
-  static async bulkCreate(data) {
-    return await LokasiStokModel.bulkCreate(data);
-  }
+ static bulkCreate(req) {
+     return LokasiStokModel.bulkCreate(req, {
+       individualHooks: true,
+     });
+   }
 }
