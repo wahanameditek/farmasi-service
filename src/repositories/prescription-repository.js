@@ -24,6 +24,114 @@ import { FaskesModel, LokasiModel } from "@adameds/model-sdk/datamaster";
 import { FaskesProfilesModel } from "@adameds/model-sdk/setting";
 
 export default class PrescriptionRepository {
+  static get _richInclude() {
+    return [
+      {
+        model: PrescriptionItemModel,
+        as: "obat",
+        required: false,
+        attributes: {
+          exclude: ["deleted_at", "created_at", "updated_at", "faskes_uuid"],
+        },
+        include: [
+          {
+            model: PrescriptionItemRacikanModel,
+            as: "racikan",
+            required: false,
+            attributes: {
+              exclude: [
+                "deleted_at",
+                "created_at",
+                "updated_at",
+                "faskes_uuid",
+              ],
+            },
+            include: [
+              {
+                model: ItemMedisModel,
+                as: "item_medis",
+                required: false,
+                attributes: ["name", "uuid"],
+                include: [
+                  {
+                    model: SatuanModel,
+                    as: "satuan_penggunaan",
+                    required: false,
+                    attributes: ["name"],
+                  },
+                ],
+              },
+            ],
+          },
+          {
+            model: ItemMedisModel,
+            as: "item_medis",
+            required: false,
+            attributes: ["name", "uuid"],
+            include: [
+              {
+                model: SatuanModel,
+                as: "satuan_penggunaan",
+                required: false,
+                attributes: ["name"],
+              },
+            ],
+          },
+          {
+            model: AturanPakaiModel,
+            as: "aturan_pakai",
+            required: false,
+            attributes: ["name", "periode_unit", "periode", "frekuensi"],
+          },
+          {
+            model: CaraiPakaiModel,
+            as: "cara_pakai",
+            required: false,
+            attributes: ["cara_pakai"],
+          },
+          {
+            model: BentukRacikanModel,
+            as: "bentuk_racikan",
+            required: false,
+            attributes: ["nama_bentuk_racikan"],
+          },
+          {
+            model: JenisStokModel,
+            as: "jenis_stok",
+            required: false,
+            attributes: ["name"],
+          },
+          {
+            model: SatuanModel,
+            as: "satuan_dosis",
+            required: false,
+            attributes: ["name"],
+          },
+        ],
+      },
+      {
+        model: PatientModel,
+        as: "patient",
+        required: false, 
+        attributes: ["uuid", "name", "no_rm", "gender"],
+        include: [
+          {
+            model: BirthDetailModel,
+            as: "birth_detail",
+            required: false,
+            attributes: ["birthDate", "ageYear", "ageMonth", "ageDay"],
+          },
+        ],
+      },
+      {
+        model: LokasiStokModel,
+        as: "lokasi_stok",
+        required: false,
+        attributes: ["name"],
+      },
+    ];
+  }
+
   // get prescription by uuid
   static async getByUuid(uuid) {
     return await PrescriptionModel.findOne({
@@ -33,91 +141,7 @@ export default class PrescriptionRepository {
       attributes: {
         exclude: ["deleted_at", "created_at", "faskes_uuid"],
       },
-      include: [
-        {
-          model: PrescriptionItemModel,
-          as: "obat",
-          required: false,
-          attributes: {
-            exclude: ["deleted_at", "created_at", "updated_at", "faskes_uuid"],
-          },
-          include: [
-            {
-              model: PrescriptionItemRacikanModel,
-              as: "racikan",
-              required: false,
-              attributes: {
-                exclude: [
-                  "deleted_at",
-                  "created_at",
-                  "updated_at",
-                  "faskes_uuid",
-                ],
-              },
-              include: [
-                {
-                  model: ItemMedisModel,
-                  as: "item_medis",
-                  required: false,
-                  attributes: ["name", "uuid"],
-                  include: [
-                    {
-                      model: SatuanModel,
-                      as: "satuan_penggunaan",
-                      required: false,
-                      attributes: ["name"],
-                    },
-                  ],
-                },
-              ],
-            },
-            {
-              model: ItemMedisModel,
-              as: "item_medis",
-              required: false,
-              attributes: ["name", "uuid"],
-              include: [
-                {
-                  model: SatuanModel,
-                  as: "satuan_penggunaan",
-                  required: false,
-                  attributes: ["name"],
-                },
-              ],
-            },
-            {
-              model: AturanPakaiModel,
-              as: "aturan_pakai",
-              required: false,
-              attributes: ["name", "periode_unit", "periode", "frekuensi"],
-            },
-            {
-              model: CaraiPakaiModel,
-              as: "cara_pakai",
-              required: false,
-              attributes: ["cara_pakai"],
-            },
-            {
-              model: BentukRacikanModel,
-              as: "bentuk_racikan",
-              required: false,
-              attributes: ["nama_bentuk_racikan"],
-            },
-            {
-              model: JenisStokModel,
-              as: "jenis_stok",
-              required: false,
-              attributes: ["name"],
-            },
-            {
-              model: SatuanModel,
-              as: "satuan_dosis",
-              required: false,
-              attributes: ["name"],
-            },
-          ],
-        },
-      ],
+      include: this._richInclude,
     });
   }
 
@@ -208,39 +232,16 @@ export default class PrescriptionRepository {
         "order_status",
         "payment_method",
       ],
-      include: [
-        {
-          model: PrescriptionItemModel,
-          as: "obat",
-          required: req.is_chronic === true || req.racikan === true,
-          attributes: ["is_chronic", "is_compound"],
-          where: wherePrescriptionItem,
-        },
-        {
-          model: PatientModel,
-          on: sequelizeInstance.where(
-            sequelizeInstance.cast(
-              sequelizeInstance.col("PrescriptionModel.patient_uuid"),
-              "TEXT"
-            ),
-            {
-              [Op.eq]: sequelizeInstance.cast(
-                sequelizeInstance.col("patient.uuid"),
-                "TEXT"
-              ),
-            }
-          ),
-          as: "patient",
-          required: false,
-          attributes: ["name"],
-        },
-        {
-          model: LokasiStokModel,
-          as: "lokasi_stok",
-          required: false,
-          attributes: ["name"],
-        },
-      ],
+      include: this._richInclude.map((include) => {
+        if (include.as === "obat") {
+          return {
+            ...include,
+            required: req.racikan === true || req.racikan === true,
+            where: wherePrescriptionItem,
+          };
+        }
+        return { ...include, required: false };
+      }),
       where: wherePrescription,
     };
 

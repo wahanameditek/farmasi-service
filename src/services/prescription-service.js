@@ -14,37 +14,42 @@ import StockMedisRepository from "../repositories/stock-medis-repository.js";
 import DataMasterItemMedisRepository from "../repositories/datamaster-item-medis-repository.js";
 import DataMasterBentukRacikanRepository from "../repositories/datamaster-bentuk-racikan-repository.js";
 import { NotfoundException } from "@adameds/model-sdk/exceptions";
+import PrescriptionHelper from "../helpers/prescriptionHelper.js";
 
 export default class PrescriptionService {
   static async getByUuid(uuid) {
     const prescription = await PrescriptionRepository.getByUuid(uuid);
+    console.log(prescription);
     if (prescription === null) {
       throw new BadRequestException("data tidak ditemukan");
     }
 
-    if (prescription.order_status === 1) {
-      prescription.dataValues.obat.forEach((item) => {
-        item.dataValues.jenis_stok_uuid = "";
-        item.dataValues.racikan.forEach((racikan) => {
-          racikan.dataValues.jenis_stok_uuid = "";
-        });
-      });
-    }
+    // if (prescription.order_status === 1) {
+    //   prescription.dataValues.obat.forEach((item) => {
+    //     item.dataValues.jenis_stok_uuid = "";
+    //     item.dataValues.racikan.forEach((racikan) => {
+    //       racikan.dataValues.jenis_stok_uuid = "";
+    //     });
+    //   });
+    // }
 
-    prescription.dataValues.is_chronic = false;
-    prescription.dataValues.is_compound = false;
+    // prescription.dataValues.is_chronic = false;
+    // prescription.dataValues.is_compound = false;
 
-    prescription.dataValues.obat.forEach((item) => {
-      if (item.is_chronic) {
-        prescription.dataValues.is_chronic = true;
-      }
+    // prescription.dataValues.obat.forEach((item) => {
+    //   if (item.is_chronic) {
+    //     prescription.dataValues.is_chronic = true;
+    //   }
 
-      if (item.is_compound) {
-        prescription.dataValues.is_compound = true;
-      }
-    });
+    //   if (item.is_compound) {
+    //     prescription.dataValues.is_compound = true;
+    //   }
+    // });
 
-    return prescription;
+    const formattedPrescription =
+      PrescriptionHelper.mapPrescription(prescription);
+
+    return formattedPrescription;
   }
 
   static async orderObat(req) {
@@ -529,33 +534,38 @@ export default class PrescriptionService {
     ZodValidator.validate(PrescriptionValidation.GET_ALL, req);
     const rawData = await PrescriptionRepository.getAllPrescription(req);
 
+    const formattedData = PrescriptionHelper.formatPrescriptionList(rawData);
+
     let resep_masuk = [];
     let obat_disiapkan = [];
     let penyerahan_obat = [];
 
-    for (const resep of rawData) {
-      if (resep.obat) {
-        for (const obat of resep.obat) {
-          if (obat.is_chronic) {
-            resep.dataValues.is_chronic = true;
-          }
+    for (const resep of formattedData) {
+      const resepData = resep.dataValues || resep;
 
-          if (obat.is_compound) {
-            resep.dataValues.is_compound = true;
-          }
-
-          resep.dataValues.obat = undefined;
+      if (resepData.obat) {
+        for (const obat of resepData.obat) {
+          if (obat.is_chronic) resepData.is_chronic = true;
+          if (obat.is_compound) resepData.is_compound = true;
         }
       }
+      delete resepData.obat;
 
-      resep.dataValues.patient = resep.patient?.name ?? "-";
+      resepData.patient = {
+        name: resepData.patient?.name ?? "-",
+        no_rm: resepData.patient?.no_rm ?? resepData.no_rm,
+        gender: resepData.patient?.gender ?? null,
+        tanggal_lahir: resepData.patient?.birth_detail?.birthDate ?? null,
+        umur: getUmur(resepData.patient?.birth_detail),
+      };
+      delete resepData.birth_detail;
 
-      if (resep.order_status === 1 || resep.order_status === 2) {
-        resep_masuk.push(resep);
-      } else if (resep.order_status === 3) {
-        obat_disiapkan.push(resep);
-      } else if (resep.order_status === 4) {
-        penyerahan_obat.push(resep);
+      if (resepData.order_status === 1 || resepData.order_status === 2) {
+        resep_masuk.push(resepData);
+      } else if (resepData.order_status === 3) {
+        obat_disiapkan.push(resepData);
+      } else if (resepData.order_status === 4) {
+        penyerahan_obat.push(resepData);
       }
     }
 
@@ -564,6 +574,38 @@ export default class PrescriptionService {
       obat_disiapkan,
       penyerahan_obat,
     };
+
+    // for (const resep of rawData) {
+    //   if (resep.obat) {
+    //     for (const obat of resep.obat) {
+    //       if (obat.is_chronic) {
+    //         resep.dataValues.is_chronic = true;
+    //       }
+
+    //       if (obat.is_compound) {
+    //         resep.dataValues.is_compound = true;
+    //       }
+
+    //       resep.dataValues.obat = undefined;
+    //     }
+    //   }
+
+    //   resep.dataValues.patient = resep.patient?.name ?? "-";
+
+    //   if (resep.order_status === 1 || resep.order_status === 2) {
+    //     resep_masuk.push(resep);
+    //   } else if (resep.order_status === 3) {
+    //     obat_disiapkan.push(resep);
+    //   } else if (resep.order_status === 4) {
+    //     penyerahan_obat.push(resep);
+    //   }
+    // }
+
+    // return {
+    //   resep_masuk,
+    //   obat_disiapkan,
+    //   penyerahan_obat,
+    // };
   }
 
   static async updateJenisItem(req) {
