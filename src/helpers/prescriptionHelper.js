@@ -34,6 +34,19 @@ export default class PrescriptionHelper {
       return `${ageYear} Thn, ${ageMonth} Bln, ${ageDay} Hr`;
     };
 
+    const mapPetugas = (petugas) => {
+      return {
+        petugas_verifikasi: petugas.petugas_verifikasi || null,
+        waktu_verifikasi: petugas.waktu_verifikasi || null,
+        petugas_penyiapan_obat: petugas.petugas_penyiapan_obat || null,
+        waktu_penyiapan: petugas.waktu_penyiapan || null,
+        petugas_pemberi: petugas.petugas_pemberi || null,
+        waktu_pemberian: petugas.waktu_pemberian || null,
+        petugas_pembatalan: petugas.petugas_pembatalan || null,
+        alasan_batal: petugas.alasan_batal || null,
+      };
+    };
+
     const mapObatItem = (item) => {
       const racikanItems =
         item.racikan?.map((racikan) => ({
@@ -100,10 +113,11 @@ export default class PrescriptionHelper {
       is_takeaway: raw.is_takeaway,
       payment_method: raw.payment_method,
       lokasi_stok_nama: raw.lokasi_stok?.name || null,
-
+      total_harga: raw.total_harga || 0,
       is_chronic_flag: is_chronic_flag,
       is_compound_flag: is_compound_flag,
 
+      //data pasien
       pasien: {
         uuid: raw.patient?.uuid || null,
         nama: raw.patient?.name || "N/A",
@@ -112,6 +126,10 @@ export default class PrescriptionHelper {
         umur: getUmur(raw.patient?.birth_detail),
       },
 
+      //data petugas
+      info_petugas: mapPetugas(raw),
+
+      //data obat
       obat_items: raw.obat?.map(mapObatItem) || [],
     };
   }
