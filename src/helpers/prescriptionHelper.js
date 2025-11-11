@@ -57,6 +57,7 @@ export default class PrescriptionHelper {
           satuan: racikan.item_medis?.satuan_penggunaan?.name || null,
           jenis_stok_uuid:
             raw.order_status === 1 ? "" : racikan.jenis_stok_uuid,
+            jenis_stok_name: item.jenis_stok?.name || null,
         })) || [];
 
       let nama_item_utama = "N/A";
@@ -87,6 +88,7 @@ export default class PrescriptionHelper {
         jenis_racikan: item.jenis_racikan,
 
         jenis_stok_uuid: raw.order_status === 1 ? "" : item.jenis_stok_uuid,
+        jenis_stok_name: item.jenis_stok?.name || null,
 
         racikan_items: racikanItems,
       };

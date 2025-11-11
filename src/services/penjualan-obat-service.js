@@ -70,9 +70,13 @@ export default class PenjualanObatService {
             itemMedisJenisStokUuid,
             konfigurasiHarga.metode_hpp === "avg"
           );
-        if (!hargaInfo) {
+        if (
+          !hargaInfo ||
+          hargaInfo.dataValues.harga === null ||
+          hargaInfo.dataValues.harga === undefined
+        ) {
           throw new BadRequestException(
-            `Harga untuk item medis ${itemMedisUuid} tidak ditemukan.`
+            `Harga (avg/terakhir) untuk item medis ${itemMedisData.name} (UUID: ${itemMedisUuid}) tidak ditemukan di database.`
           );
         }
         const hargaSatuan = hargaInfo.dataValues.harga;
@@ -230,7 +234,7 @@ export default class PenjualanObatService {
       }
 
       await transaction.commit();
-      
+
       return penjualanDibatalkan;
     } catch (error) {
       if (transaction) await transaction.rollback();

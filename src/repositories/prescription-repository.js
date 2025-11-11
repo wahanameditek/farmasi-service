@@ -262,11 +262,12 @@ export default class PrescriptionRepository {
   }
 
   // get all prescription item racikan
-  static async getAllPrescriptionItemRacikan(prescription_item_uuid) {
+  static async getAllPrescriptionItemRacikan(prescription_item_uuid, transaction) {
     return await PrescriptionItemRacikanModel.findAll({
       where: {
         prescription_item_uuid: prescription_item_uuid,
       },
+      transaction: transaction,
     });
   }
 
