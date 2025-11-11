@@ -1,15 +1,14 @@
-import sequelizeInstance from "../configurations/sequelize-instance.js";
+import sequelizeInstance from "@adameds/model-sdk/instance";
 import moment from "moment";
 import NotfoundException from "../errors/notfound-exception.js";
 import BadRequestException from "../errors/bad-request-exception.js";
 import { Op } from "sequelize";
 import Utils from "../helpers/utils.js";
-import { setRangeDate, toEpochDate } from "../helpers/date-helper.js";
+import { setRangeDate } from "../helpers/date-helper.js";
 import {
   AturanPakaiModel,
   BentukRacikanModel,
   CaraiPakaiModel,
-  FpoPemberianModel,
   ItemMedisModel,
   JenisStokModel,
   LokasiStokModel,
@@ -112,7 +111,7 @@ export default class PrescriptionRepository {
       {
         model: PatientModel,
         as: "patient",
-        required: false, 
+        required: false,
         attributes: ["uuid", "name", "no_rm", "gender"],
         include: [
           {
@@ -262,7 +261,10 @@ export default class PrescriptionRepository {
   }
 
   // get all prescription item racikan
-  static async getAllPrescriptionItemRacikan(prescription_item_uuid, transaction) {
+  static async getAllPrescriptionItemRacikan(
+    prescription_item_uuid,
+    transaction
+  ) {
     return await PrescriptionItemRacikanModel.findAll({
       where: {
         prescription_item_uuid: prescription_item_uuid,

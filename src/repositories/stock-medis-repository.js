@@ -1,5 +1,4 @@
 import { Op } from "sequelize";
-import sequelizeInstance from "../configurations/sequelize-instance.js";
 import BadRequestException from "../errors/bad-request-exception.js";
 import {
   RiwayatMutasiModel,

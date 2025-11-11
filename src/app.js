@@ -4,8 +4,6 @@ import routes from "./routes/routes.js";
 import errorMiddleware from "./middlewares/error-middleware.js";
 import authorizationSdk from "@adameds/authorization-sdk";
 import efp from "express-fileupload";
-import { dbSeeder } from "./seeders/db-seeder.js";
-import MODELMERGE from "./models/model-synchronize.js";
 import morgan from "morgan";
 
 const APPLICATION_PORT = process.env.APPLICATION_PORT;

@@ -1,6 +1,6 @@
 import ZodValidator from "../validations/zod-validator.js";
 import PenjualanObatValidation from "../validations/penjualan-obat-validation.js";
-import sequelizeInstance from "../configurations/sequelize-instance.js";
+import sequelizeInstance from "@adameds/model-sdk/instance";
 import PenjualanObatRepository from "../repositories/penjualan-obat-repository.js";
 import Utils from "../helpers/utils.js";
 import { setRangeDate, toEpochDate } from "../helpers/date-helper.js";
@@ -8,8 +8,6 @@ import StockMedisRepository from "../repositories/stock-medis-repository.js";
 import KonfigurasiHargaRepository from "../repositories/konfigurasi-harga-repository.js";
 import DataMasterItemMedisRepository from "../repositories/datamaster-item-medis-repository.js";
 import BadRequestException from "../errors/bad-request-exception.js";
-import axiosInstance from "../configurations/axios-instance.js";
-import { INVENTORY_URL, REKAM_MEDIS_URL } from "../helpers/constants.js";
 import InternalServerException from "../errors/internal-server-exception.js";
 import { uuidv7 } from "uuidv7";
 import NotfoundException from "../errors/notfound-exception.js";

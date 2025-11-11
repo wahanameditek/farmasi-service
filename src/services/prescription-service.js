@@ -2,7 +2,7 @@ import PrescriptionRepository from "../repositories/prescription-repository.js";
 import PrescriptionValidation from "../validations/prescription-validation.js";
 import ZodValidator from "../validations/zod-validator.js";
 import BadRequestException from "../errors/bad-request-exception.js";
-import sequelizeInstance from "../configurations/sequelize-instance.js";
+import sequelizeInstance from "@adameds/model-sdk/instance";
 import DataMasterLokasiStokRepository from "../repositories/datamaster-lokasi-stok-repository.js";
 import InternalServerException from "../errors/internal-server-exception.js";
 import Utils from "../helpers/utils.js";
@@ -486,7 +486,7 @@ export default class PrescriptionService {
     ZodValidator.validate(PrescriptionValidation.GET_ALL, req);
     const rawData = await PrescriptionRepository.getAllPrescription(req);
 
-    const formattedData = PrescriptionHelper.formatPrescriptionList(rawData);
+    const formattedData = PrescriptionHelper.mapPrescriptionList(rawData);
 
     let resep_masuk = [];
     let obat_disiapkan = [];
@@ -494,23 +494,6 @@ export default class PrescriptionService {
 
     for (const resep of formattedData) {
       const resepData = resep.dataValues || resep;
-
-      if (resepData.obat) {
-        for (const obat of resepData.obat) {
-          if (obat.is_chronic) resepData.is_chronic = true;
-          if (obat.is_compound) resepData.is_compound = true;
-        }
-      }
-      delete resepData.obat;
-
-      resepData.patient = {
-        name: resepData.patient?.name ?? "-",
-        no_rm: resepData.patient?.no_rm ?? resepData.no_rm,
-        gender: resepData.patient?.gender ?? null,
-        tanggal_lahir: resepData.patient?.birth_detail?.birthDate ?? null,
-        umur: getUmur(resepData.patient?.birth_detail),
-      };
-      delete resepData.birth_detail;
 
       if (resepData.order_status === 1 || resepData.order_status === 2) {
         resep_masuk.push(resepData);

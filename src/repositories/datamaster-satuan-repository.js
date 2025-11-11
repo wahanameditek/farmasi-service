@@ -2,7 +2,6 @@ import Pagination from "../helpers/pagination.js";
 import { Op } from "sequelize";
 import { toEpochDate } from "../helpers/date-helper.js";
 import { SatuanModel } from "@adameds/model-sdk/farmasi";
-import BadRequestException from "../errors/bad-request-exception.js";
 import NotfoundException from "../errors/notfound-exception.js";
 
 export default class DataMasterSatuanRepository {
