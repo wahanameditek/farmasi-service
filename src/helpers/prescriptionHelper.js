@@ -71,8 +71,12 @@ export default class PrescriptionHelper {
         uuid: item.uuid,
         item_medis_uuid: item.item_medis_uuid,
         nama_item: nama_item_utama,
-        qty_resep: item.medication_qty,
+        total_obat: item.medication_qty,
         qty_sisa: item.sisa_qty_order,
+
+        dosis: item.medication_dose_qty,
+        satuan_dosis: item.satuan_dosis?.name || null,
+        rute_pemberian: item.route,
 
         // Aturan Pakai
         aturan_pakai: item.aturan_pakai?.name || null,
