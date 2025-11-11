@@ -399,6 +399,7 @@ routes.put(
   PenjualanObatController.batalOtc
 );
 routes.get(`${baseUrl}/penjualan-obat`, PenjualanObatController.getAll);
+routes.get(`${baseUrl}/penjualan-obat/all`, PenjualanObatController.getAllWithoutPagination);
 routes.get(`${baseUrl}/penjualan-obat/code`, PenjualanObatController.getCode);
 routes.get(
   `${baseUrl}/penjualan-obat/:uuid`,

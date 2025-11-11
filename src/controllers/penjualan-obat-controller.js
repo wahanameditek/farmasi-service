@@ -14,6 +14,20 @@ export default class PenjualanObatController {
     }
   }
 
+  static async getAllWithoutPagination(req, res, nextFunction) {
+    try {
+      req.query.faskes_uuid = req.author.faskesUuid;
+      const result = await PenjualanObatService.getAllWithoutPagination(
+        req.query
+      );
+      res
+        .status(200)
+        .json(successResponse("Data berhasil ditampilkan", result));
+    } catch (error) {
+      nextFunction(error);
+    }
+  }
+
   static async batalOtc(req, res, nextFunction) {
     try {
       const { uuid } = req.params;

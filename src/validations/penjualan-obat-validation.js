@@ -26,4 +26,10 @@ export default class PenjualanObatValidation {
     start_date: z.number(),
     end_date: z.number(),
   });
+
+  static GET_ALL_WITHOUT_PAGINATION = z.object({
+    status: z.string().min(1, required),
+    start_date: z.number(),
+    end_date: z.number(),
+  });
 }
