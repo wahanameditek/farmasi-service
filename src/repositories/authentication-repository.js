@@ -1,5 +1,5 @@
+import { UserModel } from "@adameds/model-sdk/datamaster";
 import { Op } from "sequelize";
-import UserModel from "../models/user-model.js";
 
 export default class AuthenticationRepository {
   static async isTokenExist(username){

@@ -1,5 +1,5 @@
-import sequelizeInstance from "../configurations/sequelize-instance.js";
 import { Op } from "sequelize";
+import sequelizeInstance from "@adameds/model-sdk/instance";
 import Utils from "../helpers/utils.js";
 import InternalServerException from "../errors/internal-server-exception.js";
 import { LokasiModel } from "@adameds/model-sdk/datamaster";

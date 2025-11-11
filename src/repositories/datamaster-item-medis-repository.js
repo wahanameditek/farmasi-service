@@ -1,7 +1,7 @@
 import Pagination from "../helpers/pagination.js";
 import { Op } from "sequelize";
 import { toEpochDate } from "../helpers/date-helper.js";
-import sequelizeInstance from "../configurations/sequelize-instance.js";
+import sequelizeInstance from "@adameds/model-sdk/instance";
 import {
   BentukSediaanModel,
   ConversionModel,

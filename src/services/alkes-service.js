@@ -1,7 +1,7 @@
 import PrescriptionValidation from "../validations/prescription-validation.js";
 import ZodValidator from "../validations/zod-validator.js";
 import BadRequestException from "../errors/bad-request-exception.js";
-import sequelizeInstance from "../configurations/sequelize-instance.js";
+import sequelizeInstance from "@adameds/model-sdk/instance";
 import DataMasterLokasiStokRepository from "../repositories/datamaster-lokasi-stok-repository.js";
 import InternalServerException from "../errors/internal-server-exception.js";
 import Utils from "../helpers/utils.js";
@@ -11,8 +11,6 @@ import StockMedisRepository from "../repositories/stock-medis-repository.js";
 import DataMasterItemMedisRepository from "../repositories/datamaster-item-medis-repository.js";
 import AlkesValidation from "../validations/alkes-validation.js";
 import AlkesRepository from "../repositories/alkes-repository.js";
-import axiosInstance from "../configurations/axios-instance.js";
-import {INVENTORY_URL} from "../helpers/constants.js";
 import NotfoundException from "../errors/notfound-exception.js";
 
 export default class AlkesService {

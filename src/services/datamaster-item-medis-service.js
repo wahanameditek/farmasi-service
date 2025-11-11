@@ -3,7 +3,7 @@ import DatamasterValidation from "../validations/datamaster-validation.js";
 import ZodValidator from "../validations/zod-validator.js";
 import ConversionRepository from "../repositories/conversion-repository.js";
 import { uuidv7 } from "uuidv7";
-import sequelizeInstance from "../configurations/sequelize-instance.js";
+import sequelizeInstance from "@adameds/model-sdk/instance";
 import InternalServerException from "../errors/internal-server-exception.js";
 import KonfigurasiHargaRepository from "../repositories/konfigurasi-harga-repository.js";
 import BadRequestException from "../errors/bad-request-exception.js";
@@ -13,8 +13,6 @@ import DatamasterBentukSediaanRepository from "../repositories/datamaster-bentuk
 import DataMasterManufactureRepository from "../repositories/datamaster-manufacture-repository.js";
 import DataMasterKategoriObatRepository from "../repositories/datamaster-kategori-obat-repository.js";
 import DataMasterJenisStokRepository from "../repositories/datamaster-jenis-stok-repository.js";
-import { HargaItemModel } from "@adameds/model-sdk/farmasi";
-import { Op } from "sequelize";
 import NotfoundException from "../errors/notfound-exception.js";
 
 export default class DatamasterItemMedisService {

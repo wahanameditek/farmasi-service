@@ -1,4 +1,4 @@
-import sequelizeInstance from "../configurations/sequelize-instance.js";
+import sequelizeInstance from "@adameds/model-sdk/instance";
 import ZodValidator from "../validations/zod-validator.js";
 import ReturValidation from "../validations/retur-validation.js";
 import ReturRepository from "../repositories/retur-repository.js";
@@ -10,13 +10,9 @@ import PrescriptionValidation from "../validations/prescription-validation.js";
 import AlkesRepository from "../repositories/alkes-repository.js";
 import StockMedisRepository from "../repositories/stock-medis-repository.js";
 import moment from "moment";
-import Utils from "../helpers/utils.js";
 import { setRangeDate } from "../helpers/date-helper.js";
-import axiosInstance from "../configurations/axios-instance.js";
-import { INVENTORY_URL } from "../helpers/constants.js";
 import InternalServerException from "../errors/internal-server-exception.js";
 import NotfoundException from "../errors/notfound-exception.js";
-import PenjualanObatRepository from "../repositories/penjualan-obat-repository.js";
 
 export default class ReturService {
   static async create(data, author, token) {
@@ -110,7 +106,7 @@ export default class ReturService {
 
         item.faskes_uuid = faskesUuid;
         item.retur_uuid = retur_uuid;
-        item.harga_satuan = hargaSatuanAsli; 
+        item.harga_satuan = hargaSatuanAsli;
 
         ZodValidator.validate(ReturValidation.CREATE_ITEM, item);
         await ReturRepository.createItem(item, transaction);
