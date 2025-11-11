@@ -8,9 +8,9 @@ export default class PrescriptionController {
       req.body.dokter_order = req.author.username;
       req.body.token = req.get("Authorization");
 
-      const result = await PrescriptionService.orderObat(req.body);
+      await PrescriptionService.orderObat(req.body);
 
-      res.status(200).json(successResponse("Data berhasil disimpan", result));
+      res.status(200).json(successResponse("Data berhasil disimpan"));
     } catch (error) {
       nextFunction(error);
     }

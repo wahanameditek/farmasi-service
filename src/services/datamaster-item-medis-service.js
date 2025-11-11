@@ -15,6 +15,7 @@ import DataMasterKategoriObatRepository from "../repositories/datamaster-kategor
 import DataMasterJenisStokRepository from "../repositories/datamaster-jenis-stok-repository.js";
 import { HargaItemModel } from "@adameds/model-sdk/farmasi";
 import { Op } from "sequelize";
+import NotfoundException from "../errors/notfound-exception.js";
 
 export default class DatamasterItemMedisService {
   static async create(req) {
@@ -205,7 +206,7 @@ export default class DatamasterItemMedisService {
     );
 
     if (!results) {
-      throw new NotFoundError(
+      throw new NotfoundException(
         `Data Item Medis Jenis Stok dengan UUID ${req.item_medis_jenis_stok_uuid} tidak ditemukan.`
       );
     }
