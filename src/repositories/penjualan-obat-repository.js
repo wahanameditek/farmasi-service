@@ -51,6 +51,37 @@ export default class PenjualanObatRepository {
     return Pagination.init(PenjualanObatModel, req, option);
   }
 
+  static async getAllOtcWithoutPagination(req) {
+    req.search = Utils.nullToType(req.search);
+    const option = {
+      where: {
+        faskes_uuid: req.faskes_uuid,
+        status: req.status,
+        [Op.or]: [
+          { nama_pembeli: { [Op.iLike]: `%${req.search}%` } },
+          { no_transaksi: { [Op.iLike]: `%${req.search}%` } },
+        ],
+        tanggal_pembelian: {
+          [Op.between]: [req.start_date, req.end_date],
+        },
+      },
+      include: [
+        {
+          model: LokasiStokModel,
+          as: "lokasi_stok",
+          attributes: ["name"],
+          required: !!req.lokasi,
+          where: {
+            default_tujuan_order_permintaan: {
+              [Op.iLike]: `%${req.lokasi || ""}%`,
+            },
+          },
+        },
+      ],
+    };
+    return await PenjualanObatModel.findAll(option);
+  }
+
   static async updateOtc(dataToUpdate, uuid, transaction) {
     delete dataToUpdate.uuid;
 

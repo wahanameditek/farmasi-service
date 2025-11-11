@@ -248,6 +248,12 @@ export default class PenjualanObatService {
     return await PenjualanObatRepository.getAllOtc(req);
   }
 
+  static async getAllWithoutPagination(req) {
+    setRangeDate(req);
+    ZodValidator.validate(PenjualanObatValidation.GET_ALL_WITHOUT_PAGINATION, req);
+    return await PenjualanObatRepository.getAllOtcWithoutPagination(req);
+  }
+
   static async getByUuid(req) {
     return await PenjualanObatRepository.getOtcByUuid(req);
   }
