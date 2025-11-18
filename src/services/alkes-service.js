@@ -222,14 +222,12 @@ export default class AlkesService {
   }
 
   static async updateVerifikasi(data, author, token) {
-    console.log("updateVerifikasi data:", data);
 
     const validatedData = ZodValidator.validate(
       AlkesValidation.UPDATE_VERIFIKASI,
       data
     );
 
-    console.log("validatedData:", validatedData);
 
     const transaction = await sequelizeInstance.transaction();
 
@@ -245,7 +243,7 @@ export default class AlkesService {
       const itemStockMap = new Map(
         validatedData.items?.map((i) => [i.item_uuid, i.jenis_stok_uuid]) || []
       );
-      console.log("itemStockMap:", itemStockMap);
+
       if (itemStockMap.size === 0) {
         throw new BadRequestException(
           "Data 'items' (item_uuid dan jenis_stok_uuid) wajib diisi."
@@ -258,7 +256,6 @@ export default class AlkesService {
         itemStockMap,
         transaction
       );
-      console.log("harga_total:", harga_total);
 
       const updatedAlkes = await AlkesRepository.getByUuid(
         validatedData.uuid,
@@ -401,69 +398,18 @@ export default class AlkesService {
     return await AlkesRepository.editAlkesItem(req);
   }
 
-  //   static async setPriceInOrderAlkes(
-  //     alkes,
-  //     konfigurasiHarga,
-  //     itemStockMap,
-  //     transaction
-  //   ) {
-  //     let totalHarga = 0;
-  // console.log("alkes setPriceInOrderAlkes:", alkes);
-  //     for (const item of alkes.alkes_items) {
-  //       const hargaItem = await DataMasterItemMedisRepository.getPrice({
-  //         item_medis_uuid: item.item_medis_uuid,
-  //         jenis_stok_uuid: jenis_stok_uuid,
-  //       });
 
-  //       if (
-  //         hargaItem === null ||
-  //         !hargaItem.detail_harga ||
-  //         hargaItem.detail_harga.length === 0
-  //       ) {
-  //         throw new BadRequestException(
-  //           `Harga item medis ${item.item_medis?.name ?? ""} tidak ditemukan`
-  //         );
-  //       }
-
-  //       const hargaSatuan =
-  //         konfigurasiHarga.metode_hpp === "avg"
-  //           ? hargaItem.detail_harga[0].dataValues.harga_avg
-  //           : hargaItem.detail_harga[0].dataValues.harga_terakhir;
-
-  //       if (hargaSatuan === null || hargaSatuan === undefined) {
-  //         throw new BadRequestException(
-  //           `Harga (avg/terakhir) untuk ${item.item_medis?.name} adalah null di database.`
-  //         );
-  //       }
-
-  //       totalHarga += hargaSatuan * item.qty;
-
-  //       await AlkesRepository.editAlkesItem(
-  //         {
-  //           uuid: item.uuid,
-  //           harga_satuan: hargaSatuan,
-  //           jenis_stok_uuid: jenis_stok_alkes,
-  //         },
-  //         transaction
-  //       );
-  //     }
-  //     return totalHarga;
-  //   }
 
   static async setPriceInOrderAlkes(
     alkes,
     konfigurasiHarga,
-    itemStockMap, // Map (alkes_item_uuid -> jenis_stok_uuid)
+    itemStockMap, 
     transaction
   ) {
     let totalHarga = 0;
-    console.log("itemStockMap in setPriceInOrderAlkes:", itemStockMap);
-    console.log("alkes setPriceInOrderAlkes:", alkes.alkes_items);
     for (const item of alkes.alkes_items) {
-      // Loop data dari DB
-      // 1. Ambil jenis_stok_uuid dari Map (input klien)
-      const jenis_stok_alkes = itemStockMap.get(item.uuid); // item.uuid adalah 'order_alkes_item_uuid'
-      console.log("jenis_stok_alkes:", jenis_stok_alkes);
+     
+      const jenis_stok_alkes = itemStockMap.get(item.item_medis_uuid); 
       if (!jenis_stok_alkes) {
         throw new BadRequestException(
           `Jenis stok untuk item ${
@@ -472,10 +418,9 @@ export default class AlkesService {
         );
       }
 
-      // 2. Cari harga
       const hargaItem = await DataMasterItemMedisRepository.getPrice({
         item_medis_uuid: item.item_medis_uuid,
-        jenis_stok_uuid: jenis_stok_alkes, // <-- Gunakan dari Map
+        jenis_stok_uuid: jenis_stok_alkes, 
       });
 
       if (
@@ -492,26 +437,18 @@ export default class AlkesService {
         );
       }
 
-      // 3. Tentukan harga satuan
       const hargaSatuan =
         konfigurasiHarga.metode_hpp === "avg"
           ? hargaItem.detail_harga[0].dataValues.harga_avg
           : hargaItem.detail_harga[0].dataValues.harga_terakhir;
 
-      if (hargaSatuan === null || hargaSatuan === undefined) {
-        throw new BadRequestException(
-          `Harga (avg/terakhir) untuk ${item.item_medis?.name} adalah null di database.`
-        );
-      }
-
       totalHarga += hargaSatuan * item.qty;
 
-      // 4. Update item di DB dengan harga & jenis stok
       await AlkesRepository.editAlkesItem(
         {
           uuid: item.uuid,
           harga_satuan: hargaSatuan,
-          jenis_stok_uuid: jenis_stok_alkes, // <-- Simpan jenis stok
+          jenis_stok_uuid: jenis_stok_alkes,
         },
         transaction
       );

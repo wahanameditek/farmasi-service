@@ -1,4 +1,4 @@
-import { Op } from "sequelize";
+import { Op, Sequelize } from "sequelize";
 import sequelizeInstance from "@adameds/model-sdk/instance";
 import Utils from "../helpers/utils.js";
 import InternalServerException from "../errors/internal-server-exception.js";
@@ -15,7 +15,7 @@ import {
   PrescriptionModel,
   SatuanModel,
 } from "@adameds/model-sdk/farmasi";
-import { PatientModel } from "@adameds/model-sdk/admisi";
+import { BirthDetailModel, PatientModel } from "@adameds/model-sdk/admisi";
 import Pagination from "../helpers/pagination.js";
 import { setRangeDate } from "../helpers/date-helper.js";
 import { StockMedisModel } from "@adameds/model-sdk/inventory";
@@ -51,6 +51,19 @@ export default class AlkesRepository {
                   required: false,
                   attributes: ["name"],
                 },
+                {
+                  model: ItemMedisJenisStokModel, 
+                  as: "jenis_stok", 
+                  required: false,
+                  attributes: ["uuid", "jenis_stok_uuid"],
+                  include: [
+                    {
+                      model: JenisStokModel,
+                      as: "detail_stok", 
+                      attributes: ["uuid", "name"],
+                    },
+                  ],
+                },
               ],
             },
             {
@@ -58,6 +71,49 @@ export default class AlkesRepository {
               as: "jenis_stok",
               required: false,
               attributes: ["name", "uuid"],
+            },
+          ],
+        },
+        {
+          model: PatientModel,
+          as: "patient",
+          required: false,
+          attributes: ["uuid", "name", "noRm"],
+          include: [
+            {
+              model: BirthDetailModel,
+              as: "birth_detail",
+              required: false,
+              attributes: [
+                [
+                  Sequelize.literal(
+                    `TO_CHAR("patient->birth_detail"."birth_date", 'FMDD') || ' ' || 
+                        (CASE EXTRACT(MONTH FROM "patient->birth_detail"."birth_date")
+                          WHEN 1 THEN 'Januari'
+                          WHEN 2 THEN 'Februari'
+                          WHEN 3 THEN 'Maret'
+                          WHEN 4 THEN 'April'
+                          WHEN 5 THEN 'Mei'
+                          WHEN 6 THEN 'Juni'
+                          WHEN 7 THEN 'Juli'
+                          WHEN 8 THEN 'Agustus'
+                          WHEN 9 THEN 'September'
+                          WHEN 10 THEN 'Oktober'
+                          WHEN 11 THEN 'November'
+                          WHEN 12 THEN 'Desember'
+                        END) || ' ' || 
+                    TO_CHAR("patient->birth_detail"."birth_date", 'YYYY')`
+                  ),
+                  "tanggal_lahir",
+                ],
+
+                [
+                  Sequelize.literal(
+                    `"patient->birth_detail"."age_year" || ' tahun ' || "patient->birth_detail"."age_month" || ' bulan ' || "patient->birth_detail"."age_day" || ' hari'`
+                  ),
+                  "umur",
+                ],
+              ],
             },
           ],
         },
