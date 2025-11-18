@@ -39,6 +39,17 @@ export default class DataMasterLokasiStokRepository {
     return Pagination.init(LokasiStokModel, req, option);
   }
 
+  static async getByUuid(uuid) {
+    return LokasiStokModel.findOne({
+      where: {
+        uuid,
+        deleted_at: {
+          [Op.is]: null,
+        },
+      },
+    });
+  }
+
   static async update(req) {
     const [affectedRow] = await LokasiStokModel.update(
       {

@@ -118,6 +118,7 @@ export default class PrescriptionHelper {
       order_status: raw.order_status,
       is_takeaway: raw.is_takeaway,
       payment_method: raw.payment_method,
+      lokasi_stok_uuid: raw.lokasi_stok_uuid || null,
       lokasi_stok_nama: raw.lokasi_stok?.name || null,
       total_harga: raw.total_harga || 0,
       is_chronic_flag: is_chronic_flag,
