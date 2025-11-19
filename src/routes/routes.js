@@ -343,6 +343,10 @@ routes.delete(
 routes.get(`${baseUrl}/prescriptions/fpo`, PrescriptionController.getForFpo);
 routes.get(`${baseUrl}/prescriptions/:uuid`, PrescriptionController.getByUuid);
 routes.put(
+  `${baseUrl}/prescriptions/substitution`,
+  PrescriptionController.substituteItem
+);
+routes.put(
   `${baseUrl}/prescriptions/:uuid`,
   PrescriptionController.updatePrescription
 );
@@ -391,6 +395,7 @@ routes.put(
   `${baseUrl}/prescriptions/obat/:uuid/jenis-stok`,
   PrescriptionController.updateJenisStokItem
 );
+
 
 // PENJUALAN OBAT
 routes.post(`${baseUrl}/penjualan-obat`, PenjualanObatController.create);

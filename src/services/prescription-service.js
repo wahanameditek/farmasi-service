@@ -215,6 +215,113 @@ export default class PrescriptionService {
     return result;
   }
 
+  static async substituteItem(data, author) {
+    if (!data.penanggungjawab_subtitusi) {
+      data.penanggungjawab_subtitusi = author.username;
+    }
+
+    const validatedData = ZodValidator.validate(
+      PrescriptionValidation.SUBSTITUTE_PRESCRIPTION_ITEM,
+      data
+    );
+
+    const transaction = await sequelizeInstance.transaction();
+
+    try {
+      const originalItem =
+        await PrescriptionRepository.getPrescriptionItemByUuid(
+          validatedData.prescription_item_uuid,
+          transaction
+        );
+
+      if (!originalItem) {
+        throw new NotfoundException(
+          "Item resep yang akan diganti tidak ditemukan."
+        );
+      }
+
+      const hargaBaruData = await DataMasterItemMedisRepository.getPrice({
+        item_medis_uuid: validatedData.item_medis_uuid,
+        jenis_stok_uuid: validatedData.jenis_stok_uuid,
+      });
+
+      let fixHargaSatuan = 0;
+      if (
+        hargaBaruData &&
+        hargaBaruData.detail_harga &&
+        hargaBaruData.detail_harga.length > 0
+      ) {
+        fixHargaSatuan = hargaBaruData.detail_harga[0].harga_jual || 0;
+      }
+
+      const fixHargaTotal = fixHargaSatuan * validatedData.medication_qty;
+
+      const substitutionLogData = {
+        prescription_uuid: originalItem.prescription_uuid,
+        prescription_item_uuid: originalItem.uuid,
+        faskes_uuid: originalItem.faskes_uuid,
+        item_medis_uuid: validatedData.item_medis_uuid,
+        jenis_stok_uuid: validatedData.jenis_stok_uuid,
+        harga_satuan: fixHargaSatuan,
+        medication_qty: validatedData.medication_qty,
+        medication_dose_qty: validatedData.medication_dose_qty,
+        medication_dose_satuan_uuid: validatedData.medication_dose_satuan_uuid,
+        medication_period: validatedData.medication_period,
+
+        aturan_pakai_uuid: validatedData.aturan_pakai_uuid,
+        cara_pakai_uuid: validatedData.cara_pakai_uuid,
+        route: validatedData.route,
+
+        is_chronic: validatedData.is_chronic,
+        alasan_subtitusi: validatedData.alasan_subtitusi,
+        penanggungjawab_subtitusi: author.username,
+        catatan: validatedData.catatan,
+        is_substitution: true,
+      };
+
+      await PrescriptionRepository.createSubstitutionLog(
+        substitutionLogData,
+        transaction
+      );
+
+      const updateItemData = {
+        item_medis_uuid: validatedData.item_medis_uuid,
+        jenis_stok_uuid: validatedData.jenis_stok_uuid,
+        harga_satuan: fixHargaSatuan,
+        harga_total: fixHargaTotal,
+
+        medication_qty: validatedData.medication_qty,
+        medication_dose_qty: validatedData.medication_dose_qty,
+        medication_dose_satuan_uuid: validatedData.medication_dose_satuan_uuid,
+        medication_period: validatedData.medication_period,
+
+        aturan_pakai_uuid: validatedData.aturan_pakai_uuid,
+        cara_pakai_uuid: validatedData.cara_pakai_uuid,
+        route: validatedData.route,
+        is_chronic: validatedData.is_chronic,
+        catatan: validatedData.catatan,
+
+        is_substitution: true,
+      };
+
+      await PrescriptionRepository.updatePrescriptionItem(
+        originalItem.uuid,
+        updateItemData,
+        transaction
+      );
+
+      await transaction.commit();
+      return {
+        prescription_item_uuid: originalItem.uuid,
+        item_medis_uuid: validatedData.item_medis_uuid,
+        message: "Substitusi berhasil dilakukan",
+      };
+    } catch (error) {
+      await transaction.rollback();
+      throw error;
+    }
+  }
+
   static async updatePrescription(req) {
     ZodValidator.validate(PrescriptionValidation.UPDATE_PRESCRIPTION, req);
 

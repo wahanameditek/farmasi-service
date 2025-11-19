@@ -14,6 +14,7 @@ import {
   LokasiStokModel,
   PrescriptionItemModel,
   PrescriptionItemRacikanModel,
+  PrescriptionItemSubstitutionModel,
   PrescriptionModel,
   SatuanModel,
 } from "@adameds/model-sdk/farmasi";
@@ -159,6 +160,20 @@ export default class PrescriptionRepository {
     return await PrescriptionItemRacikanModel.create(req, transaction);
   }
 
+  static async createSubstitutionLog(data, transaction) {
+    return await PrescriptionItemSubstitutionModel.create(data, {
+      transaction: transaction,
+    });
+  }
+
+  static async updatePrescriptionItem(uuid, dataToUpdate, transaction) {
+    const [affectedRows] = await PrescriptionItemModel.update(dataToUpdate, {
+      where: { uuid: uuid },
+      transaction: transaction,
+    });
+    return affectedRows;
+  }
+
   // get all prescription
   static async getAllPrescription(req) {
     req.search = Utils.nullToType(req.search);
@@ -257,6 +272,21 @@ export default class PrescriptionRepository {
       where: {
         prescription_uuid: prescription_uuid,
       },
+    });
+  }
+
+  static async getPrescriptionItemByUuid(uuid, transaction) {
+    return await PrescriptionItemModel.findOne({
+      where: { uuid: uuid },
+      attributes: [
+        "uuid",
+        "prescription_uuid",
+        "faskes_uuid",
+        "item_medis_uuid",
+        "jenis_stok_uuid",
+        "medication_qty",
+      ],
+      transaction: transaction,
     });
   }
 
