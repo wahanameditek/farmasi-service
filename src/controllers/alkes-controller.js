@@ -1,7 +1,5 @@
 import successResponse from "../responses/success-response.js";
-import PrescriptionService from "../services/prescription-service.js";
 import AlkesService from "../services/alkes-service.js";
-import AlkesRepository from "../repositories/alkes-repository.js";
 
 export default class AlkesController {
   static async orderAlkes(req, res, nextFunction) {
@@ -97,12 +95,13 @@ export default class AlkesController {
 
   static async updateVerifikasi(req, res, nextFunction) {
     try {
-      req.body.petugas_verifikasi = req.author.username;
-      req.body.faskes_uuid = req.author.faskesUuid;
-      req.body.token = req.get("Authorization");
+      const data = req.body;
+      const author = req.author;
+      const token = req.headers.authorization;
 
-      await AlkesService.updateVerifikasi(req.body);
-      res.status(200).json(successResponse("data berhasil diupdate"));
+      const result = await AlkesService.updateVerifikasi(data, author, token);
+
+      res.status(200).json(successResponse("Data berhasil diupdate", result));
     } catch (error) {
       nextFunction(error);
     }
@@ -150,7 +149,9 @@ export default class AlkesController {
     try {
       req.body.faskes_uuid = req.author.faskesUuid;
       const result = await AlkesService.getAllForFarmacy(req.body);
-      res.status(200).json(successResponse("data berhasil ditampilkan", result));
+      res
+        .status(200)
+        .json(successResponse("data berhasil ditampilkan", result));
     } catch (error) {
       nextFunction(error);
     }

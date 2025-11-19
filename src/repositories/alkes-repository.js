@@ -1,9 +1,11 @@
-import { Op } from "sequelize";
+import { Op, Sequelize } from "sequelize";
 import sequelizeInstance from "@adameds/model-sdk/instance";
 import Utils from "../helpers/utils.js";
 import InternalServerException from "../errors/internal-server-exception.js";
 import { LokasiModel } from "@adameds/model-sdk/datamaster";
 import {
+  HargaItemModel,
+  ItemMedisJenisStokModel,
   ItemMedisModel,
   JenisStokModel,
   LokasiStokModel,
@@ -13,9 +15,10 @@ import {
   PrescriptionModel,
   SatuanModel,
 } from "@adameds/model-sdk/farmasi";
-import { PatientModel } from "@adameds/model-sdk/admisi";
+import { BirthDetailModel, PatientModel } from "@adameds/model-sdk/admisi";
 import Pagination from "../helpers/pagination.js";
 import { setRangeDate } from "../helpers/date-helper.js";
+import { StockMedisModel } from "@adameds/model-sdk/inventory";
 
 export default class AlkesRepository {
   // get prescription by uuid
@@ -48,6 +51,19 @@ export default class AlkesRepository {
                   required: false,
                   attributes: ["name"],
                 },
+                {
+                  model: ItemMedisJenisStokModel, 
+                  as: "jenis_stok", 
+                  required: false,
+                  attributes: ["uuid", "jenis_stok_uuid"],
+                  include: [
+                    {
+                      model: JenisStokModel,
+                      as: "detail_stok", 
+                      attributes: ["uuid", "name"],
+                    },
+                  ],
+                },
               ],
             },
             {
@@ -57,6 +73,72 @@ export default class AlkesRepository {
               attributes: ["name", "uuid"],
             },
           ],
+        },
+        {
+          model: PatientModel,
+          as: "patient",
+          required: false,
+          attributes: ["uuid", "name", "noRm"],
+          include: [
+            {
+              model: BirthDetailModel,
+              as: "birth_detail",
+              required: false,
+              attributes: [
+                [
+                  Sequelize.literal(
+                    `TO_CHAR("patient->birth_detail"."birth_date", 'FMDD') || ' ' || 
+                        (CASE EXTRACT(MONTH FROM "patient->birth_detail"."birth_date")
+                          WHEN 1 THEN 'Januari'
+                          WHEN 2 THEN 'Februari'
+                          WHEN 3 THEN 'Maret'
+                          WHEN 4 THEN 'April'
+                          WHEN 5 THEN 'Mei'
+                          WHEN 6 THEN 'Juni'
+                          WHEN 7 THEN 'Juli'
+                          WHEN 8 THEN 'Agustus'
+                          WHEN 9 THEN 'September'
+                          WHEN 10 THEN 'Oktober'
+                          WHEN 11 THEN 'November'
+                          WHEN 12 THEN 'Desember'
+                        END) || ' ' || 
+                    TO_CHAR("patient->birth_detail"."birth_date", 'YYYY')`
+                  ),
+                  "tanggal_lahir",
+                ],
+
+                [
+                  Sequelize.literal(
+                    `"patient->birth_detail"."age_year" || ' tahun ' || "patient->birth_detail"."age_month" || ' bulan ' || "patient->birth_detail"."age_day" || ' hari'`
+                  ),
+                  "umur",
+                ],
+              ],
+            },
+          ],
+        },
+      ],
+    });
+  }
+
+  static async getItemConfigForOrder(itemMedisUuid, lokasiStokUuid) {
+    return await ItemMedisJenisStokModel.findOne({
+      where: {
+        item_medis_uuid: itemMedisUuid,
+      },
+      include: [
+        {
+          model: StockMedisModel,
+          as: "stocks",
+          required: true,
+          where: {
+            lokasi_stok_uuid: lokasiStokUuid,
+          },
+        },
+        {
+          model: HargaItemModel,
+          as: "detail_harga",
+          limit: 1,
         },
       ],
     });
@@ -163,33 +245,42 @@ export default class AlkesRepository {
   }
 
   // edit alkes
-  static async editAlkes(req, transaction) {
-    try {
-      await OrderAlkesModel.update(req, {
-        where: {
-          uuid: req.uuid,
-        },
-        transaction: transaction,
-      });
-    } catch (error) {
-      console.log(error);
-    }
+
+  static async editAlkes(dataToUpdate, uuid, transaction) {
+    delete dataToUpdate.uuid;
+
+    const [affectedRows] = await OrderAlkesModel.update(dataToUpdate, {
+      where: {
+        uuid: uuid,
+      },
+      transaction: transaction,
+    });
+    return affectedRows;
   }
 
-  // edit alkes item
-  static async editAlkesItem(req, transaction) {
-    const affectedRow = await OrderAlkesItemModel.update(req, {
+  static async editAlkesItem(dataToUpdate, transaction) {
+    const { uuid, ...fields } = dataToUpdate;
+    const [affectedRows] = await OrderAlkesItemModel.update(fields, {
       where: {
-        uuid: req.uuid,
+        uuid: uuid,
       },
       transaction: transaction,
     });
 
-    if (affectedRow[0] === 0) {
-      throw new InternalServerException("Tidak ada data yang diubah");
+    if (affectedRows[0] === 0) {
+      throw new InternalServerException(
+        `Tidak ada data item alkes yang diubah (UUID: ${uuid})`
+      );
     }
 
-    return affectedRow;
+    return affectedRows;
+  }
+
+  static async updateAlkes(uuid, data, transaction) {
+    return await OrderAlkesModel.update(data, {
+      where: { uuid: uuid },
+      transaction: transaction,
+    });
   }
 
   static async getOrderBySomeUuid(req) {
