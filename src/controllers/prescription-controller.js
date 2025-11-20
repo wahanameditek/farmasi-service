@@ -49,6 +49,19 @@ export default class PrescriptionController {
     }
   }
 
+  static async substituteItem(req, res, nextFunction) {
+    try{
+      const data = req.body;
+      const author = req.author;
+      const result = await PrescriptionService.substituteItem(data, author);
+      res
+        .status(200)
+        .json(successResponse("Data berhasil disubstitusi", result));
+    }catch(error){
+      nextFunction(error);
+    }
+  }
+
   static async updatePrescription(req, res, nextFunction) {
     try {
       req.body.uuid = req.params.uuid;
