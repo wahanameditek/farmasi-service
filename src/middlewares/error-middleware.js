@@ -21,11 +21,36 @@ const errorMiddleware = (error, request, response, nextFunction) => {
       .json(errorResponse(error.message, error.errors));
   } else if (error instanceof InternalServerException) {
     response.status(error.code).json(errorResponse(error.message));
-  } else if (error instanceof UniqueConstraintError) {
+  } else if (
+    error instanceof UniqueConstraintError ||
+    error instanceof ValidationError
+  ) {
+
+    const fieldTranslator = {
+      code: "Kode",
+      faskes_uuid: "Faskes",
+      no_rm: "Nomor Rekam Medis",
+      username: "Username",
+      email: "Email",
+    };
+
     const errors = error.errors.map((item) => {
+      const fieldName = item.path;
+
+      const readableField = fieldTranslator[fieldName] || fieldName;
+
+      let message = item.message;
+
+      if (item.type === "unique violation") {
+        message = `${readableField} sudah digunakan.`;
+      } else if (item.type === "notNull Violation") {
+        message = `${readableField} wajib diisi.`;
+      }
+
       return {
-        message: item.message,
-        type: item.type,
+        message: message,
+        // field: fieldName,
+        // type: "Validation Error",
       };
     });
 
