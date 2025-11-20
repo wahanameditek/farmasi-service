@@ -711,7 +711,7 @@ export default class PrescriptionService {
           hargaItem.detail_harga.length === 0
         ) {
           throw new BadRequestException(
-            `Harga item medis ${item.item_medis?.name} tidak ditemukan`
+            `Harga item medis ${item.item_medis?.name} tidak ditemukan (item: ${item.item_medis_uuid}, stok: ${item.jenis_stok_uuid})`
           );
         }
 
