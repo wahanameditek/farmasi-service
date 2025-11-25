@@ -186,6 +186,10 @@ export default class DatamasterItemMedisService {
     return await ConversionRepository.getAll(req);
   }
 
+  static async getAllConversions(req) {
+    return await ConversionRepository.getAllConversions(req);
+  }
+
   static async getAllWithoutPagination(req) {
     const configInfo = await KonfigurasiHargaRepository.get(req.faskes_uuid);
 

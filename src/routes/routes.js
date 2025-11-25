@@ -309,6 +309,10 @@ routes.get(
   DatamasterItemMedisController.getConversions
 );
 routes.get(
+  `${baseUrl}/datamaster/item-medis/conversions`,
+  DatamasterItemMedisController.getAllConversions
+);
+routes.get(
   `${baseUrl}/datamaster/item-medis/without-pagination`,
   DatamasterItemMedisController.getAllWithoutPagination
 );

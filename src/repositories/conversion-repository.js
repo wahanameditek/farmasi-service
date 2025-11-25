@@ -20,6 +20,18 @@ export default class ConversionRepository {
         })
     }
 
+    static async getAllConversions(req) {
+        return await ConversionModel.findAll({
+            where : {
+                deleted_at : null,
+                faskes_uuid : req.faskes_uuid
+            },  
+            attributes: {
+                exclude: ['id', 'faskes_uuid', 'created_at', 'updated_at', 'deleted_at']
+            }
+        })
+    }
+
     static async update(req, transaction) {
         const [affectedRow] =  await ConversionModel.update(req, {
             where: {
