@@ -67,6 +67,19 @@ export default class DatamasterItemMedisController {
     }
   }
 
+  static async getAllConversions(req, res, nextFunction) {
+    try {
+      req.query.faskes_uuid = req.author.faskesUuid;
+      const data = await DatamasterItemMedisService.getAllConversions(
+        req.query
+      );
+      res.status(200).json(successResponse("Data berhasil ditampilkan", data));
+    }
+    catch (error) {
+      nextFunction(error);
+    }
+  }
+
   static async getAllWithoutPagination(req, res, nextFunction) {
     try {
       req.query.faskes_uuid = req.author.faskesUuid;
