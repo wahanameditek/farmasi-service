@@ -33,8 +33,28 @@ export default class DataMasterLokasiStokRepository {
           [Op.is]: null,
         },
       },
-      order: [["created_at", "DESC"], ["uuid", "ASC"]],
+
+      order: [
+        ["created_at", "DESC"],
+        ["uuid", "ASC"],
+      ],
     };
+
+    if (req.uuid) {
+      let uuids = req.uuid;
+
+      if (typeof uuids === "string") {
+        uuids = uuids.split(",").map((item) => item.trim());
+      }
+
+      if (!Array.isArray(uuids)) {
+        uuids = [uuids];
+      }
+
+      option.where.uuid = {
+        [Op.in]: uuids,
+      };
+    }
 
     return Pagination.init(LokasiStokModel, req, option);
   }
@@ -93,9 +113,9 @@ export default class DataMasterLokasiStokRepository {
     return affectedRow;
   }
 
- static bulkCreate(req) {
-     return LokasiStokModel.bulkCreate(req, {
-       individualHooks: true,
-     });
-   }
+  static bulkCreate(req) {
+    return LokasiStokModel.bulkCreate(req, {
+      individualHooks: true,
+    });
+  }
 }
