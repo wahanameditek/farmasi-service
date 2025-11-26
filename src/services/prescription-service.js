@@ -215,6 +215,45 @@ export default class PrescriptionService {
     return result;
   }
 
+  static async editSisaObat(data, prescription_item_uuid) {
+    const validatedData = ZodValidator.validate(
+      PrescriptionValidation.EDIT_SISA_OBAT,
+      data
+    );
+
+    const transaction = await sequelizeInstance.transaction();
+    try {
+      const originalData =
+        await PrescriptionRepository.getPrescriptionItemByUuid(
+          prescription_item_uuid,
+          transaction
+        );
+
+      if (!originalData) {
+        throw new NotfoundException("prescription item tidak ditemukan.");
+      }
+
+      const jumlahPermintaan = originalData.dataValues.medication_qty;
+
+      if (validatedData.sisa_qty_order > jumlahPermintaan) {
+        throw new BadRequestException(
+          "jumlah sisa tidak boleh melebihi permintaan"
+        );
+      }
+
+      await PrescriptionRepository.editSisaObat(
+        prescription_item_uuid,
+        validatedData,
+        transaction
+      );
+
+      await transaction.commit();
+    } catch (error) {
+      await transaction.rollback();
+      throw error;
+    }
+  }
+
   static async substituteItem(data, author) {
     if (!data.penanggungjawab_subtitusi) {
       data.penanggungjawab_subtitusi = author.username;

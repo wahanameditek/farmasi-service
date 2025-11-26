@@ -345,6 +345,7 @@ routes.delete(
   PrescriptionController.deleteObat
 );
 routes.get(`${baseUrl}/prescriptions/fpo`, PrescriptionController.getForFpo);
+routes.patch(`${baseUrl}/prescriptions/:prescription_item_uuid`, PrescriptionController.editSisaObat);
 routes.get(`${baseUrl}/prescriptions/:uuid`, PrescriptionController.getByUuid);
 routes.put(
   `${baseUrl}/prescriptions/substitution`,

@@ -16,6 +16,22 @@ export default class PrescriptionController {
     }
   }
 
+  static async editSisaObat(req, res, nextFunction){
+     try {
+       const data = req.body;
+       const prescription_item_uuid = req.params.prescription_item_uuid;
+       const result = await PrescriptionService.editSisaObat(
+         data,
+         prescription_item_uuid
+       );
+       res
+         .status(200)
+         .json(successResponse("Sisa obat berhasil diubah", result));
+     } catch (error) {
+       nextFunction(error);
+     }
+  }
+
   static async addObat(req, res, nextFunction) {
     try {
       req.body.faskes_uuid = req.author.faskesUuid;

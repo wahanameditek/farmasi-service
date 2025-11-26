@@ -18,6 +18,10 @@ export default class PrescriptionValidation {
     payment_method: z.number(),
   });
 
+  static EDIT_SISA_OBAT = z.object({
+    sisa_qty_order: z.number()
+  })
+
   static CREATE_PRESCRIPTION_ITEM = z.object({
     prescription_uuid: z.string().min(1, required),
     item_medis_uuid: z.string().min(1, required),
