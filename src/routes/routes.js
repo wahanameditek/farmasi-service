@@ -276,6 +276,10 @@ routes.delete(
 );
 
 // DATAMASTER - ITEM MEDIS
+routes.get(
+  `${baseUrl}/datamaster/item-medis/jenis-stok`,
+  DatamasterItemMedisController.getItemMedisJenisStok
+);
 routes.post(
   `${baseUrl}/datamaster/item-medis`,
   DatamasterItemMedisController.create
@@ -320,6 +324,7 @@ routes.get(
   `${baseUrl}/datamaster/item-medis/available-jenis-stock/:item_medis_jenis_stok_uuid`,
   DatamasterItemMedisController.getAvailableJenisStok
 );
+
 
 // KONFIGURASI HARGA
 routes.get(

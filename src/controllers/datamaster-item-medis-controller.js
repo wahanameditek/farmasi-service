@@ -45,6 +45,25 @@ export default class DatamasterItemMedisController {
     }
   }
 
+  static async getItemMedisJenisStok(req, res, nextFunction){
+    try {
+      req.query.faskes_uuid = req.author.faskesUuid;
+      const result = await DatamasterItemMedisService.getItemMedisJenisStok(
+        req.query
+      );
+      res
+        .status(200)
+        .json(
+          successResponse(
+            "Data berhasil ditampilkan",
+            result
+          )
+        );
+    } catch (error) {
+      nextFunction(error);
+    }
+  }
+
   static async delete(req, res, nextFunction) {
     try {
       const { uuid } = req.params;
