@@ -276,6 +276,10 @@ routes.delete(
 );
 
 // DATAMASTER - ITEM MEDIS
+routes.get(
+  `${baseUrl}/datamaster/item-medis/jenis-stok`,
+  DatamasterItemMedisController.getItemMedisJenisStok
+);
 routes.post(
   `${baseUrl}/datamaster/item-medis`,
   DatamasterItemMedisController.create
@@ -321,6 +325,7 @@ routes.get(
   DatamasterItemMedisController.getAvailableJenisStok
 );
 
+
 // KONFIGURASI HARGA
 routes.get(
   `${baseUrl}/datamaster/konfig-harga`,
@@ -345,6 +350,7 @@ routes.delete(
   PrescriptionController.deleteObat
 );
 routes.get(`${baseUrl}/prescriptions/fpo`, PrescriptionController.getForFpo);
+routes.patch(`${baseUrl}/prescriptions/:prescription_item_uuid`, PrescriptionController.editSisaObat);
 routes.get(`${baseUrl}/prescriptions/:uuid`, PrescriptionController.getByUuid);
 routes.put(
   `${baseUrl}/prescriptions/substitution`,

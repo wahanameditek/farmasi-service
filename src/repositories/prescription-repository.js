@@ -166,6 +166,14 @@ export default class PrescriptionRepository {
     });
   }
 
+  static async editSisaObat(uuid, data, transaction) {
+    const [affectedRows] = await PrescriptionItemModel.update(data, {
+      where: { uuid: uuid },
+      transaction: transaction,
+    });
+    return affectedRows;
+  }
+
   static async updatePrescriptionItem(uuid, dataToUpdate, transaction) {
     const [affectedRows] = await PrescriptionItemModel.update(dataToUpdate, {
       where: { uuid: uuid },

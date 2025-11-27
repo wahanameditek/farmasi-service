@@ -2,7 +2,7 @@ import NotfoundException from "../errors/notfound-exception.js";
 import BadRequestException from "../errors/bad-request-exception.js";
 import errorResponse from "../responses/error-response.js";
 import InternalServerException from "../errors/internal-server-exception.js";
-import { UniqueConstraintError } from "sequelize";
+import { UniqueConstraintError, ValidationError } from "sequelize";
 
 const errorMiddleware = (error, request, response, nextFunction) => {
     console.error(error);

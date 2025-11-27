@@ -9,6 +9,11 @@ import { faskesUuidRequired, required } from "./message-validation-error.js";
  });
  
 export default class AlkesValidation {
+  static ALKES_ITEM_SCHEMA = z.object({
+    item_medis_uuid: z.string().min(1, required),
+    qty: z.number().min(1, "Jumlah (qty) minimal 1"),
+  });
+  
   static ORDER_ALKES = z.object({
     faskes_uuid: z.string().min(1, faskesUuidRequired),
     no_reg: z.string().min(1, required),
@@ -20,6 +25,9 @@ export default class AlkesValidation {
     rekam_medis_date: z.string().min(1, required),
     lokasi_uuid: z.string().min(1, required),
     payment_method: z.number(),
+    alkes: z
+      .array(AlkesValidation.ALKES_ITEM_SCHEMA)
+      .nonempty("Minimal harus ada satu item alkes yang dipesan"),
   });
 
   static CREATE_ALKES_ITEM = z.object({

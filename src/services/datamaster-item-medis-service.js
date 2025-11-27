@@ -176,6 +176,10 @@ export default class DatamasterItemMedisService {
     return await DataMasterItemMedisRepository.getAll(req);
   }
 
+  static async getItemMedisJenisStok(req){
+    return await DataMasterItemMedisRepository.getItemMedisJenisStoks(req);
+  }
+
   static async delete(req) {
     ZodValidator.validate(DatamasterValidation.DELETE_SATUAN, req);
     return await DataMasterItemMedisRepository.delete(req);

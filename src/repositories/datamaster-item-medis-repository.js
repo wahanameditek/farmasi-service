@@ -22,6 +22,31 @@ export default class DataMasterItemMedisRepository {
     return await ItemMedisModel.create(req, { transaction });
   }
 
+  static async getItemMedisJenisStoks(req) {
+    return await ItemMedisJenisStokModel.findAll({
+      where: {
+        faskes_uuid: req.faskes_uuid,
+      },
+      attributes: {
+        exclude: ["deleted_at", "created_at", "faskes_uuid", "id"],
+      },
+      include: [
+        {
+          model: ItemMedisModel,
+          as: "item_medis",
+          attributes: ["uuid", "name", "code"],
+          required: false,
+        },
+        {
+          model: JenisStokModel,
+          as: "detail_stok",
+          attributes: ["uuid", "name"],
+          required: false,
+        },
+      ],
+    });
+  }
+
   static async getAll(req) {
     let whereJenisStok = {
       deleted_at: { [Op.is]: null },
@@ -117,7 +142,10 @@ export default class DataMasterItemMedisRepository {
           attributes: ["name"],
         },
       ],
-      order: [["created_at", "DESC"], ["uuid", "ASC"]],
+      order: [
+        ["created_at", "DESC"],
+        ["uuid", "ASC"],
+      ],
     };
 
     if (req.jenis_item) {
@@ -417,7 +445,7 @@ export default class DataMasterItemMedisRepository {
     });
   }
 
-static bulkCreate(req) {
+  static bulkCreate(req) {
     return ItemMedisModel.bulkCreate(req, {
       individualHooks: true,
     });
