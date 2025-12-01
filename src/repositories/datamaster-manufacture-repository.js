@@ -53,6 +53,10 @@ export default class DataMasterManufactureRepository {
       order: [["created_at", "DESC"], ["uuid", "ASC"]],
     };
 
+     if (req.status) {
+       option.where.status = req.status;
+     }
+     
     return Pagination.init(ManufactureModel, req, option);
   }
 

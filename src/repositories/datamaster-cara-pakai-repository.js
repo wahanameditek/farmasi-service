@@ -29,6 +29,10 @@ export default class DataMasterCaraPakaiRepository {
       ],
     };
 
+     if (req.status) {
+       option.where.status = req.status;
+     }
+
     return Pagination.init(CaraiPakaiModel, req, option);
   }
 

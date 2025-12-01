@@ -25,6 +25,10 @@ export default class DataMasterAturanPakaiRepository {
       ],
     };
 
+     if (req.status) {
+       option.where.status = req.status;
+     }
+
     return Pagination.init(AturanPakaiModel, req, option);
   }
 

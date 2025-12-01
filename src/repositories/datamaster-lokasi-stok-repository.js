@@ -56,6 +56,10 @@ export default class DataMasterLokasiStokRepository {
       };
     }
 
+    if (req.status) {
+      option.where.status = req.status;
+    }
+
     return Pagination.init(LokasiStokModel, req, option);
   }
 
