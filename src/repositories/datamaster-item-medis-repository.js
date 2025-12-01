@@ -206,14 +206,29 @@ export default class DataMasterItemMedisRepository {
   }
 
   static async getAllWithoutPagination(req, isAvg = false) {
-    return await ItemMedisModel.findAll({
-      where: {
-        faskes_uuid: req.faskes_uuid,
-        deleted_at: {
-          [Op.is]: null,
-        },
-        jenis_item: req.jenis_item,
+    const whereClause = {
+      faskes_uuid: req.faskes_uuid,
+      deleted_at: {
+        [Op.is]: null,
       },
+    };
+
+    if (req.jenis_item) {
+      let jenisItem = req.jenis_item;
+
+      if (typeof jenisItem === "string" && jenisItem.includes(",")) {
+        jenisItem = jenisItem.split(",").map((item) => item.trim());
+      }
+
+      if (Array.isArray(jenisItem)) {
+        whereClause.jenis_item = { [Op.in]: jenisItem };
+      } else {
+        whereClause.jenis_item = jenisItem;
+      }
+    }
+
+    return await ItemMedisModel.findAll({
+      where: whereClause,
       attributes: ["uuid", "name", "code"],
       include: [
         {
