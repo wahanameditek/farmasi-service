@@ -24,6 +24,10 @@ export default class DataMasterIngredientRepository {
       order: [["created_at", "DESC"], ["uuid", "ASC"]],
     };
 
+     if (req.status) {
+       option.where.status = req.status;
+     }
+
     return Pagination.init(IngredientModel, req, option);
   }
 

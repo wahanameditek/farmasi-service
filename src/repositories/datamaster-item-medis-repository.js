@@ -148,10 +148,11 @@ export default class DataMasterItemMedisRepository {
       ],
     };
 
-    if (req.jenis_item) {
-      option.where.jenis_item = req.jenis_item;
-    }
+     if (req.status) {
+       option.where.status = req.status;
+     }
 
+    
     return Pagination.init(ItemMedisModel, req, option);
   }
 
@@ -226,6 +227,10 @@ export default class DataMasterItemMedisRepository {
         whereClause.jenis_item = jenisItem;
       }
     }
+
+     if (req.status) {
+       whereClause.status = req.status;
+     }
 
     return await ItemMedisModel.findAll({
       where: whereClause,

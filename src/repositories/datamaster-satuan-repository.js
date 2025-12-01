@@ -21,6 +21,10 @@ export default class DataMasterSatuanRepository {
       order: [["created_at", "DESC"], ["uuid", "ASC"]],
     };
 
+     if (req.status) {
+       option.where.status = req.status;
+     }
+
     return Pagination.init(SatuanModel, req, option);
   }
 

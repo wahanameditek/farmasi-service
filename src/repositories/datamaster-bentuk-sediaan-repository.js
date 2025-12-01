@@ -29,6 +29,10 @@ export default class DatamasterBentukSediaanRepository {
       ],
     };
 
+     if (req.status) {
+       option.where.status = req.status;
+     }
+
     return Pagination.init(BentukSediaanModel, req, option);
   }
 
