@@ -106,11 +106,11 @@ export default class AlkesService {
           lokasi.uuid
         );
 
-        if (!itemConfig) {
-          throw new InternalServerException(
-            `Item (${item.item_medis_uuid}) tidak terdaftar/memiliki stok di ${lokasi.nama_lokasi_stok}`
-          );
-        }
+        // if (!itemConfig) {
+        //   throw new InternalServerException(
+        //     `Item (${item.item_medis_uuid}) tidak terdaftar/memiliki stok di ${lokasi.nama_lokasi_stok}`
+        //   );
+        // }
 
         item.jenis_stok_uuid = itemConfig.jenis_stok_uuid;
 
