@@ -52,29 +52,38 @@ export default class DataMasterItemMedisRepository {
       deleted_at: { [Op.is]: null },
     };
 
-    if (
-      req.jenis_stok_uuides !== undefined &&
-      req.jenis_stok_uuides.length !== 0
-    ) {
-      whereJenisStok.jenis_stok_uuid = {
-        [Op.in]: req.jenis_stok_uuides,
-      };
+    if (req.jenis_stok_uuides) {
+      let filterUuids = req.jenis_stok_uuides;
+
+      if (typeof filterUuids === "string") {
+        filterUuids = filterUuids.split(",").map((id) => id.trim());
+      }
+
+      if (Array.isArray(filterUuids) && filterUuids.length > 0) {
+        whereJenisStok.jenis_stok_uuid = {
+          [Op.in]: filterUuids,
+        };
+      }
     }
 
+    const isStockRequired =
+      req.has_stock === "true" || whereJenisStok.jenis_stok_uuid !== undefined;
+
     const option = {
+      distinct: true,
       where: {
         faskes_uuid: req.faskes_uuid,
         name: { [Op.iLike]: `%${req.name || ""}%` },
         deleted_at: {
           [Op.is]: null,
         },
-        // jenis_item : req.jenis_item,
       },
       include: [
         {
           model: ConversionModel,
           as: "conversions",
           required: false,
+          separate: true,
           where: { deleted_at: { [Op.is]: null } },
           attributes: [
             "satuan_pembelian",
@@ -93,7 +102,8 @@ export default class DataMasterItemMedisRepository {
         {
           model: ItemMedisJenisStokModel,
           as: "jenis_stok",
-          required: true,
+          required: isStockRequired,
+          separate: true,
           where: whereJenisStok,
           attributes: ["uuid", "jenis_stok_uuid"],
           include: [
@@ -148,11 +158,14 @@ export default class DataMasterItemMedisRepository {
       ],
     };
 
-     if (req.status) {
-       option.where.status = req.status;
-     }
+    if (req.status) {
+      option.where.status = req.status;
+    }
 
-    
+    if (req.jenis_item) {
+      option.where.jenis_item = req.jenis_item;
+    }
+
     return Pagination.init(ItemMedisModel, req, option);
   }
 
@@ -228,9 +241,9 @@ export default class DataMasterItemMedisRepository {
       }
     }
 
-     if (req.status) {
-       whereClause.status = req.status;
-     }
+    if (req.status) {
+      whereClause.status = req.status;
+    }
 
     return await ItemMedisModel.findAll({
       where: whereClause,
