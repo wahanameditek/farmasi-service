@@ -288,7 +288,7 @@ routes.put(
   `${baseUrl}/datamaster/item-medis/:uuid`,
   DatamasterItemMedisController.update
 );
-routes.post(
+routes.get(
   `${baseUrl}/datamaster/item-medis/all`,
   DatamasterItemMedisController.getAll
 );
