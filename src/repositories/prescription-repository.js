@@ -244,6 +244,7 @@ export default class PrescriptionRepository {
     const options = {
       attributes: [
         "uuid",
+        "rekam_medis_uuid",
         "no_rm",
         "no_reg",
         "no_resep",
