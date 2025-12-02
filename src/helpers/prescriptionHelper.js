@@ -4,6 +4,7 @@ export default class PrescriptionHelper {
       ? prescription.get({ plain: true })
       : prescription;
 
+
     const getUmur = (detail) => {
       if (!detail || !detail.birthDate) {
         return "N/A";
@@ -54,10 +55,11 @@ export default class PrescriptionHelper {
           item_medis_uuid: racikan.item_medis_uuid,
           nama_item: racikan.item_medis?.name || "N/A",
           qty_racikan: racikan.medication_qty,
+          harga_satuan: racikan.harga_satuan,
           satuan: racikan.item_medis?.satuan_penggunaan?.name || null,
           jenis_stok_uuid:
             raw.order_status === 1 ? "" : racikan.jenis_stok_uuid,
-            jenis_stok_name: item.jenis_stok?.name || null,
+          jenis_stok_name: item.jenis_stok?.name || null,
         })) || [];
 
       let nama_item_utama = "N/A";
@@ -73,6 +75,7 @@ export default class PrescriptionHelper {
         nama_item: nama_item_utama,
         total_obat: item.medication_qty,
         qty_sisa: item.sisa_qty_order,
+        harga_satuan: item.harga_satuan,
 
         dosis: item.medication_dose_qty,
         satuan_dosis: item.satuan_dosis?.name || null,
