@@ -14,6 +14,31 @@ export default class KonfigurasiHargaController {
     }
   }
 
+  static async getHargaItem(req, res, nextFunction) {
+    try {
+      req.body.faskes_uuid = req.author.faskesUuid;
+      const result = await KonfigurasiHargaService.getHargaItem(req.body);
+      res
+        .status(200)
+        .json(successResponse("Data berhasil ditampilkan", result));
+    } catch (error) {
+      nextFunction(error);
+    }
+  }
+
+  static async getHargaItemByUuid(req, res, nextFunction) {
+    try {
+      const result = await KonfigurasiHargaService.getHargaItemByUuid(
+        req.params.uuid
+      );
+      res
+        .status(200)
+        .json(successResponse("Data berhasil ditampilkan", result));
+    } catch (error) {
+      nextFunction(error);
+    }
+  }
+
   static async update(req, res, nextFunction) {
     try {
       req.body.faskes_uuid = req.author.faskesUuid;

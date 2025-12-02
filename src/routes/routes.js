@@ -331,6 +331,17 @@ routes.get(
   `${baseUrl}/datamaster/konfig-harga`,
   KonfigurasiHargaController.get
 );
+
+routes.get(
+  `${baseUrl}/datamaster/harga-item`,
+  KonfigurasiHargaController.getHargaItem
+);
+
+routes.get(
+  `${baseUrl}/datamaster/harga-item/:uuid`,
+  KonfigurasiHargaController.getHargaItemByUuid
+);
+
 routes.put(
   `${baseUrl}/datamaster/konfig-harga`,
   KonfigurasiHargaController.update
