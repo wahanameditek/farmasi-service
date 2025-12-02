@@ -234,7 +234,7 @@ export default class DataMasterItemMedisRepository {
 
     return await ItemMedisModel.findAll({
       where: whereClause,
-      attributes: ["uuid", "name", "code"],
+      attributes: ["uuid", "name", "code", "jenis_item"],
       include: [
         {
           model: SatuanModel,
