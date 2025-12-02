@@ -45,9 +45,6 @@ export default class AlkesService {
 
     // validate input
     ZodValidator.validate(AlkesValidation.ORDER_ALKES, req);
-    if (req.alkes === null || req.alkes === undefined) {
-      throw new BadRequestException("'alkes' tidak boleh kosong");
-    }
 
     req.harga_total = 0;
 
@@ -105,18 +102,18 @@ export default class AlkesService {
           item.item_medis_uuid,
           lokasi.uuid
         );
+        console.log("item", item);
 
-        // if (!itemConfig) {
-        //   throw new InternalServerException(
-        //     `Item (${item.item_medis_uuid}) tidak terdaftar/memiliki stok di ${lokasi.nama_lokasi_stok}`
-        //   );
-        // }
+        if (itemConfig) {
+          item.jenis_stok_uuid = itemConfig.jenis_stok_uuid;
 
-        item.jenis_stok_uuid = itemConfig.jenis_stok_uuid;
-
-        if (itemConfig.detail_harga && itemConfig.detail_harga.length > 0) {
-          item.harga_satuan = itemConfig.detail_harga[0].harga_dasar;
+          if (itemConfig.detail_harga && itemConfig.detail_harga.length > 0) {
+            item.harga_satuan = itemConfig.detail_harga[0].harga_dasar || 0;
+          } else {
+            item.harga_satuan = 0;
+          }
         } else {
+          item.jenis_stok_uuid = null;
           item.harga_satuan = 0;
         }
 
@@ -222,12 +219,10 @@ export default class AlkesService {
   }
 
   static async updateVerifikasi(data, author, token) {
-
     const validatedData = ZodValidator.validate(
       AlkesValidation.UPDATE_VERIFIKASI,
       data
     );
-
 
     const transaction = await sequelizeInstance.transaction();
 
@@ -398,18 +393,15 @@ export default class AlkesService {
     return await AlkesRepository.editAlkesItem(req);
   }
 
-
-
   static async setPriceInOrderAlkes(
     alkes,
     konfigurasiHarga,
-    itemStockMap, 
+    itemStockMap,
     transaction
   ) {
     let totalHarga = 0;
     for (const item of alkes.alkes_items) {
-     
-      const jenis_stok_alkes = itemStockMap.get(item.item_medis_uuid); 
+      const jenis_stok_alkes = itemStockMap.get(item.item_medis_uuid);
       if (!jenis_stok_alkes) {
         throw new BadRequestException(
           `Jenis stok untuk item ${
@@ -420,7 +412,7 @@ export default class AlkesService {
 
       const hargaItem = await DataMasterItemMedisRepository.getPrice({
         item_medis_uuid: item.item_medis_uuid,
-        jenis_stok_uuid: jenis_stok_alkes, 
+        jenis_stok_uuid: jenis_stok_alkes,
       });
 
       if (
