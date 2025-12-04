@@ -50,9 +50,13 @@ export default class DataMasterManufactureRepository {
           attributes: ["code", "name"],
         },
       ],
-      order: [["created_at", "DESC"]],
+      order: [["created_at", "DESC"], ["uuid", "ASC"]],
     };
 
+     if (req.status) {
+       option.where.status = req.status;
+     }
+     
     return Pagination.init(ManufactureModel, req, option);
   }
 
@@ -78,6 +82,7 @@ export default class DataMasterManufactureRepository {
       {
         where: {
           uuid: req.uuid,
+          deleted_at: null,
         },
       }
     );
@@ -101,7 +106,9 @@ export default class DataMasterManufactureRepository {
     });
   }
 
-  static bulkCreate(data) {
-    return ManufactureModel.bulkCreate(data);
-  }
+  static bulkCreate(req) {
+      return ManufactureModel.bulkCreate(req, {
+        individualHooks: true,
+      });
+    }
 }

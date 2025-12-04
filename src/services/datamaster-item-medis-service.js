@@ -3,7 +3,7 @@ import DatamasterValidation from "../validations/datamaster-validation.js";
 import ZodValidator from "../validations/zod-validator.js";
 import ConversionRepository from "../repositories/conversion-repository.js";
 import { uuidv7 } from "uuidv7";
-import sequelizeInstance from "../configurations/sequelize-instance.js";
+import sequelizeInstance from "@adameds/model-sdk/instance";
 import InternalServerException from "../errors/internal-server-exception.js";
 import KonfigurasiHargaRepository from "../repositories/konfigurasi-harga-repository.js";
 import BadRequestException from "../errors/bad-request-exception.js";
@@ -13,6 +13,7 @@ import DatamasterBentukSediaanRepository from "../repositories/datamaster-bentuk
 import DataMasterManufactureRepository from "../repositories/datamaster-manufacture-repository.js";
 import DataMasterKategoriObatRepository from "../repositories/datamaster-kategori-obat-repository.js";
 import DataMasterJenisStokRepository from "../repositories/datamaster-jenis-stok-repository.js";
+import NotfoundException from "../errors/notfound-exception.js";
 
 export default class DatamasterItemMedisService {
   static async create(req) {
@@ -163,17 +164,20 @@ export default class DatamasterItemMedisService {
           );
         }
       }
-
       await tr.commit();
       return itemMedis;
     } catch (e) {
       await tr.rollback();
-      throw new InternalServerException(e.message);
+      throw e;
     }
   }
 
   static async getAll(req) {
     return await DataMasterItemMedisRepository.getAll(req);
+  }
+
+  static async getItemMedisJenisStok(req){
+    return await DataMasterItemMedisRepository.getItemMedisJenisStoks(req);
   }
 
   static async delete(req) {
@@ -186,6 +190,10 @@ export default class DatamasterItemMedisService {
     return await ConversionRepository.getAll(req);
   }
 
+  static async getAllConversions(req) {
+    return await ConversionRepository.getAllConversions(req);
+  }
+
   static async getAllWithoutPagination(req) {
     const configInfo = await KonfigurasiHargaRepository.get(req.faskes_uuid);
 
@@ -195,34 +203,50 @@ export default class DatamasterItemMedisService {
     );
   }
 
-  static async getAvailableJenisStok(req) {
-    ZodValidator.validate(DatamasterValidation.GET_AVAILABLE_JENIS_STOK, req);
+  static async getAvailableJenisStok(params, faskesUuid) {
+    const configInfo = await KonfigurasiHargaRepository.get(faskesUuid);
+    const isAvg = configInfo.metode_hpp === "avg";
 
-    const configInfo = await KonfigurasiHargaRepository.get(req.faskes_uuid);
-
-    const result = await DataMasterItemMedisRepository.getAvailableJenisStok(
-      req,
-      configInfo.metode_hpp === "avg"
+    const results = await DataMasterItemMedisRepository.getAvailableJenisStok(
+      params
     );
-    if (result.length === 0) {
-      throw new BadRequestException("Tidak ada jenis stok yang tersedia");
+
+    if (!results) {
+      throw new NotfoundException(
+        `Data Item Medis Jenis Stok dengan UUID ${req.item_medis_jenis_stok_uuid} tidak ditemukan.`
+      );
     }
 
-    for (const item of result) {
-      let total_stock = 0;
+    const priceInfo =
+      await DataMasterItemMedisRepository.findLatestPricesForItemJenisStok(
+        results.uuid,
+        isAvg
+      );
 
-      for (const stock of item.stocks) {
-        total_stock += stock.sisa_stok;
-      }
-
-      item.dataValues.harga = item.detail_harga[0].dataValues.harga;
-      item.dataValues.total_stok = total_stock;
-      item.dataValues.detail_harga = undefined;
-      item.dataValues.stocks = undefined;
+    const harga = priceInfo?.dataValues?.harga ?? 0;
+    if (!priceInfo) {
+      console.warn(
+        `Harga tidak ditemukan untuk item_medis_jenis_stok_uuid: ${results.uuid}`
+      );
     }
 
-    return result;
+    const total_stock = results.stocks.reduce(
+      (sum, stock) => sum + stock.sisa_stok,
+      0
+    );
+
+    const formattedResult = {
+      uuid: results.uuid,
+      detail_stok: {
+        uuid: results.detail_stok.uuid,
+        name: results.detail_stok.name,
+      },
+      harga: harga,
+      total_stok: total_stock,
+    };
+    return formattedResult;
   }
+
 
   static async import(req) {
     const itemMedisRequest = ExcelMapper.mapDatamasterItemMedis(

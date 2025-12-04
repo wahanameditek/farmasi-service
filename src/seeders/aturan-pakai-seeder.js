@@ -1,4 +1,5 @@
-import AturanPakaiModel from "../models/aturan-pakai-model.js";
+import { AturanPakaiModel } from "@adameds/model-sdk/farmasi";
+
 
 export default class AturanPakaiSeeder {
     static async seed(transaction) {

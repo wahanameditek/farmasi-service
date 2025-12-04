@@ -23,8 +23,12 @@ export default class DataMasterKategoriObatRepository {
           [Op.is]: null,
         },
       },
-      order: [["created_at", "DESC"]],
+      order: [["created_at", "DESC"], ["uuid", "ASC"]],
     };
+
+     if (req.status) {
+       option.where.status = req.status;
+     }
 
     return Pagination.init(KategoriObatModel, req, option);
   }
@@ -39,6 +43,7 @@ export default class DataMasterKategoriObatRepository {
       {
         where: {
           uuid: req.uuid,
+          deleted_at: null,
         },
       }
     );
@@ -58,6 +63,7 @@ export default class DataMasterKategoriObatRepository {
       {
         where: {
           uuid: req.uuid,
+          deleted_at: null,
         },
       }
     );
@@ -81,7 +87,9 @@ export default class DataMasterKategoriObatRepository {
     });
   }
 
-  static bulkCreate(data) {
-    return KategoriObatModel.bulkCreate(data);
-  }
+  static bulkCreate(req) {
+      return KategoriObatModel.bulkCreate(req, {
+        individualHooks: true,
+      });
+    }
 }

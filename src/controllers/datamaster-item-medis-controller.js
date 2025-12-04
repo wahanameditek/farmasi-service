@@ -2,6 +2,7 @@ import DatamasterItemMedisService from "../services/datamaster-item-medis-servic
 import successResponse from "../responses/success-response.js";
 import Utils from "../helpers/utils.js";
 import DatamasterSatuanService from "../services/datamaster-satuan-service.js";
+import BadRequestException from "../errors/bad-request-exception.js";
 
 export default class DatamasterItemMedisController {
   static async create(req, res, nextFunction) {
@@ -44,6 +45,25 @@ export default class DatamasterItemMedisController {
     }
   }
 
+  static async getItemMedisJenisStok(req, res, nextFunction){
+    try {
+      req.query.faskes_uuid = req.author.faskesUuid;
+      const result = await DatamasterItemMedisService.getItemMedisJenisStok(
+        req.query
+      );
+      res
+        .status(200)
+        .json(
+          successResponse(
+            "Data berhasil ditampilkan",
+            result
+          )
+        );
+    } catch (error) {
+      nextFunction(error);
+    }
+  }
+
   static async delete(req, res, nextFunction) {
     try {
       const { uuid } = req.params;
@@ -66,6 +86,19 @@ export default class DatamasterItemMedisController {
     }
   }
 
+  static async getAllConversions(req, res, nextFunction) {
+    try {
+      req.query.faskes_uuid = req.author.faskesUuid;
+      const data = await DatamasterItemMedisService.getAllConversions(
+        req.query
+      );
+      res.status(200).json(successResponse("Data berhasil ditampilkan", data));
+    }
+    catch (error) {
+      nextFunction(error);
+    }
+  }
+
   static async getAllWithoutPagination(req, res, nextFunction) {
     try {
       req.query.faskes_uuid = req.author.faskesUuid;
@@ -82,10 +115,23 @@ export default class DatamasterItemMedisController {
 
   static async getAvailableJenisStok(req, res, nextFunction) {
     try {
-      req.query.item_medis_uuid = req.params.uuid;
-      req.query.faskes_uuid = req.author.faskesUuid;
+      const { item_medis_jenis_stok_uuid } = req.params;
+      const { lokasi_stok_uuid } = req.query;
+      const faskesUuid = req.author.faskesUuid;
+      if (!lokasi_stok_uuid) {
+        throw new BadRequestException(
+          "Parameter query 'lokasi_stok_uuid' wajib diisi."
+        );
+      }
+
+      const params = {
+        item_medis_jenis_stok_uuid,
+        lokasi_stok_uuid,
+      };
+
       const result = await DatamasterItemMedisService.getAvailableJenisStok(
-        req.query
+        params,
+        faskesUuid
       );
       res
         .status(200)

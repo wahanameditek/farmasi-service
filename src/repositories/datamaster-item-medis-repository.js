@@ -1,7 +1,7 @@
 import Pagination from "../helpers/pagination.js";
 import { Op } from "sequelize";
 import { toEpochDate } from "../helpers/date-helper.js";
-import sequelizeInstance from "../configurations/sequelize-instance.js";
+import sequelizeInstance from "@adameds/model-sdk/instance";
 import {
   BentukSediaanModel,
   ConversionModel,
@@ -22,34 +22,68 @@ export default class DataMasterItemMedisRepository {
     return await ItemMedisModel.create(req, { transaction });
   }
 
+  static async getItemMedisJenisStoks(req) {
+    return await ItemMedisJenisStokModel.findAll({
+      where: {
+        faskes_uuid: req.faskes_uuid,
+      },
+      attributes: {
+        exclude: ["deleted_at", "created_at", "faskes_uuid", "id"],
+      },
+      include: [
+        {
+          model: ItemMedisModel,
+          as: "item_medis",
+          attributes: ["uuid", "name", "code"],
+          required: false,
+        },
+        {
+          model: JenisStokModel,
+          as: "detail_stok",
+          attributes: ["uuid", "name"],
+          required: false,
+        },
+      ],
+    });
+  }
+
   static async getAll(req) {
     let whereJenisStok = {
       deleted_at: { [Op.is]: null },
     };
 
-    if (
-      req.jenis_stok_uuides !== undefined &&
-      req.jenis_stok_uuides.length !== 0
-    ) {
-      whereJenisStok.jenis_stok_uuid = {
-        [Op.in]: req.jenis_stok_uuides,
-      };
+    if (req.jenis_stok_uuides) {
+      let filterUuids = req.jenis_stok_uuides;
+
+      if (typeof filterUuids === "string") {
+        filterUuids = filterUuids.split(",").map((id) => id.trim());
+      }
+
+      if (Array.isArray(filterUuids) && filterUuids.length > 0) {
+        whereJenisStok.jenis_stok_uuid = {
+          [Op.in]: filterUuids,
+        };
+      }
     }
 
+    const isStockRequired =
+      req.has_stock === "true" || whereJenisStok.jenis_stok_uuid !== undefined;
+
     const option = {
+      distinct: true,
       where: {
         faskes_uuid: req.faskes_uuid,
         name: { [Op.iLike]: `%${req.name || ""}%` },
         deleted_at: {
           [Op.is]: null,
         },
-        // jenis_item : req.jenis_item,
       },
       include: [
         {
           model: ConversionModel,
           as: "conversions",
           required: false,
+          separate: true,
           where: { deleted_at: { [Op.is]: null } },
           attributes: [
             "satuan_pembelian",
@@ -68,7 +102,8 @@ export default class DataMasterItemMedisRepository {
         {
           model: ItemMedisJenisStokModel,
           as: "jenis_stok",
-          required: true,
+          required: isStockRequired,
+          separate: true,
           where: whereJenisStok,
           attributes: ["uuid", "jenis_stok_uuid"],
           include: [
@@ -117,8 +152,15 @@ export default class DataMasterItemMedisRepository {
           attributes: ["name"],
         },
       ],
-      order: [["created_at", "DESC"]],
+      order: [
+        ["created_at", "DESC"],
+        ["uuid", "ASC"],
+      ],
     };
+
+    if (req.status) {
+      option.where.status = req.status;
+    }
 
     if (req.jenis_item) {
       option.where.jenis_item = req.jenis_item;
@@ -163,6 +205,7 @@ export default class DataMasterItemMedisRepository {
         {
           where: {
             uuid: req.uuid,
+            deleted_at: null,
           },
           tr,
         }
@@ -177,15 +220,34 @@ export default class DataMasterItemMedisRepository {
   }
 
   static async getAllWithoutPagination(req, isAvg = false) {
-    return await ItemMedisModel.findAll({
-      where: {
-        faskes_uuid: req.faskes_uuid,
-        deleted_at: {
-          [Op.is]: null,
-        },
-        jenis_item: req.jenis_item,
+    const whereClause = {
+      faskes_uuid: req.faskes_uuid,
+      deleted_at: {
+        [Op.is]: null,
       },
-      attributes: ["uuid", "name", "code"],
+    };
+
+    if (req.jenis_item) {
+      let jenisItem = req.jenis_item;
+
+      if (typeof jenisItem === "string" && jenisItem.includes(",")) {
+        jenisItem = jenisItem.split(",").map((item) => item.trim());
+      }
+
+      if (Array.isArray(jenisItem)) {
+        whereClause.jenis_item = { [Op.in]: jenisItem };
+      } else {
+        whereClause.jenis_item = jenisItem;
+      }
+    }
+
+    if (req.status) {
+      whereClause.status = req.status;
+    }
+
+    return await ItemMedisModel.findAll({
+      where: whereClause,
+      attributes: ["uuid", "name", "code", "jenis_item"],
       include: [
         {
           model: SatuanModel,
@@ -328,15 +390,15 @@ export default class DataMasterItemMedisRepository {
     });
   }
 
-  static async getAvailableJenisStok(req, isAvg = false) {
-    return await ItemMedisJenisStokModel.findAll({
+  static async getAvailableJenisStok(params) {
+    return await ItemMedisJenisStokModel.findOne({
       where: {
-        item_medis_uuid: req.item_medis_uuid,
+        uuid: params.item_medis_jenis_stok_uuid,
         deleted_at: {
           [Op.is]: null,
         },
       },
-      attributes: ["uuid"],
+      attributes: ["uuid", "item_medis_uuid", "jenis_stok_uuid"],
       include: [
         {
           model: JenisStokModel,
@@ -347,40 +409,45 @@ export default class DataMasterItemMedisRepository {
             deleted_at: {
               [Op.is]: null,
             },
-            status: true,
           },
         },
         {
           model: StockMedisModel,
           as: "stocks",
-          required: true,
-          attributes: ["sisa_stok", "exp_date"],
+          required: false,
+          attributes: ["sisa_stok"],
           where: {
             deleted_at: {
               [Op.is]: null,
             },
+            sisa_stok: { [Op.gt]: 0 },
             exp_date: {
-              [Op.gt]: new Date(),
+              [Op.gte]: new Date(),
             },
-            lokasi_stok_uuid: { [Op.iLike]: `%${req.lokasi_stok_uuid || ""}%` },
+            lokasi_stok_uuid: params.lokasi_stok_uuid,
           },
         },
-        {
-          model: HargaItemModel,
-          as: "detail_harga",
-          required: false,
-          limit: 1,
-          order: [["created_at", "DESC"]],
-          where: { deleted_at: { [Op.is]: null } },
-          attributes: [
-            [
-              sequelizeInstance.literal(
-                `CASE WHEN ${isAvg} THEN harga_avg ELSE harga_terakhir END`
-              ),
-              "harga",
-            ],
-          ],
-        },
+      ],
+    });
+  }
+
+  static async findLatestPricesForItemJenisStok(
+    itemJenisStokUuid,
+    isAvg = false
+  ) {
+    return HargaItemModel.findOne({
+      where: {
+        item_medis_jenis_stok_uuid: itemJenisStokUuid,
+        deleted_at: { [Op.is]: null },
+      },
+      order: [["created_at", "DESC"]],
+      attributes: [
+        [
+          sequelizeInstance.literal(
+            `CASE WHEN ${isAvg} THEN harga_avg ELSE harga_terakhir END`
+          ),
+          "harga",
+        ],
       ],
     });
   }
@@ -411,8 +478,10 @@ export default class DataMasterItemMedisRepository {
     });
   }
 
-  static async bulkCreate(req, transaction) {
-    return await ItemMedisModel.bulkCreate(req, { transaction });
+  static bulkCreate(req) {
+    return ItemMedisModel.bulkCreate(req, {
+      individualHooks: true,
+    });
   }
 
   static async bulkInsertJenisStok(req, transaction) {

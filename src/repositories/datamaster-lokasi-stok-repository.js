@@ -33,10 +33,45 @@ export default class DataMasterLokasiStokRepository {
           [Op.is]: null,
         },
       },
-      order: [["created_at", "DESC"]],
+
+      order: [
+        ["created_at", "DESC"],
+        ["uuid", "ASC"],
+      ],
     };
 
+    if (req.uuid) {
+      let uuids = req.uuid;
+
+      if (typeof uuids === "string") {
+        uuids = uuids.split(",").map((item) => item.trim());
+      }
+
+      if (!Array.isArray(uuids)) {
+        uuids = [uuids];
+      }
+
+      option.where.uuid = {
+        [Op.in]: uuids,
+      };
+    }
+
+    if (req.status) {
+      option.where.status = req.status;
+    }
+
     return Pagination.init(LokasiStokModel, req, option);
+  }
+
+  static async getByUuid(uuid) {
+    return LokasiStokModel.findOne({
+      where: {
+        uuid,
+        deleted_at: {
+          [Op.is]: null,
+        },
+      },
+    });
   }
 
   static async update(req) {
@@ -70,6 +105,7 @@ export default class DataMasterLokasiStokRepository {
       {
         where: {
           uuid: req.uuid,
+          deleted_at: null,
         },
       }
     );
@@ -81,7 +117,9 @@ export default class DataMasterLokasiStokRepository {
     return affectedRow;
   }
 
-  static async bulkCreate(data) {
-    return await LokasiStokModel.bulkCreate(data);
+  static bulkCreate(req) {
+    return LokasiStokModel.bulkCreate(req, {
+      individualHooks: true,
+    });
   }
 }
