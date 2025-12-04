@@ -39,6 +39,7 @@ export default class AlkesService {
   }
 
   static async orderAlkes(req) {
+    console.log("req", req)
     req.order_status = 1;
     const transaction = await sequelizeInstance.transaction();
     req.no_order_alkes = Utils.generate4Code("ORD");
@@ -57,22 +58,23 @@ export default class AlkesService {
         limit: 100,
       });
 
-      if (!lokasiStocks) {
-        throw new InternalServerException("lokasi stok belum di set");
-      }
+      // if (!lokasiStocks) {
+      //   throw new InternalServerException("lokasi stok belum di set");
+      // }
 
-      lokasi = lokasiStocks.data.find((item) =>
-        item.default_tujuan_order_permintaan.includes(
-          Utils.pelayananToJenisStockCode(req.jenis_pelayanan)
-        )
-      );
+      // lokasi = lokasiStocks.data.find((item) =>
+      //   item.default_tujuan_order_permintaan.includes(
+      //     Utils.pelayananToJenisStockCode(req.jenis_pelayanan)
+      //   )
+      // );
+      // console.log("lokasi", lokasi)
 
-      if (!lokasi) {
-        throw new InternalServerException(
-          `Lokasi stok default belum di set untuk pelayanan ${req.jenis_pelayanan}`
-        );
-      }
-      req.lokasi_stok_uuid = lokasi.uuid;
+      // if (!lokasi) {
+      //   throw new InternalServerException(
+      //     `Lokasi stok default belum di set untuk pelayanan ${req.jenis_pelayanan}`
+      //   );
+      // }
+      req.lokasi_stok_uuid = req.lokasi_uuid;
     } else {
       lokasi = await DataMasterLokasiStokRepository.getByUuid(
         req.lokasi_stok_uuid
@@ -100,7 +102,7 @@ export default class AlkesService {
         item.stok_medis_uuides = null;
         const itemConfig = await AlkesRepository.getItemConfigForOrder(
           item.item_medis_uuid,
-          lokasi.uuid
+          req.lokasi_uuid
         );
         console.log("item", item);
 
@@ -252,12 +254,8 @@ export default class AlkesService {
         transaction
       );
 
-      const updatedAlkes = await AlkesRepository.getByUuid(
-        validatedData.uuid,
-        transaction
-      );
 
-      for (const alkesIitem of updatedAlkes.alkes_items) {
+      for (const alkesIitem of alkes.alkes_items) {
         if (!alkesIitem.jenis_stok_uuid) {
           throw new InternalServerException(
             `Jenis stok untuk item ${alkesIitem.uuid} gagal disimpan.`
@@ -267,8 +265,8 @@ export default class AlkesService {
         const mutasiData = {
           faskes_uuid: author.faskesUuid,
           petugas: author.username,
-          kode_referensi: updatedAlkes.no_order_alkes,
-          keterangan_prefix: `Verifikasi Order Alkes: ${updatedAlkes.no_order_alkes}`,
+          kode_referensi: alkes.no_order_alkes,
+          keterangan_prefix: `Verifikasi Order Alkes: ${alkesIitem.no_order_alkes}`,
           item_uuid: alkesIitem.item_medis_uuid,
           jenis_stok_uuid: alkesIitem.jenis_stok_uuid,
         };
@@ -285,12 +283,16 @@ export default class AlkesService {
           mutasiData,
           transaction
         );
+        await AlkesRepository.editAlkesItem(
+          {
+            uuid: alkesIitem.uuid,
+            stok_medis_uuides: usedStock,
+          },
+          transaction
+        );
 
-        const item = {
-          uuid: alkesIitem.uuid,
-          stok_medis_uuides: usedStock,
-        };
-        await AlkesRepository.editAlkesItem(item, transaction);
+        // Update object di memory agar return response update
+        alkesIitem.dataValues.stok_medis_uuides = usedStock;
       }
 
       const dataToUpdate = {
@@ -305,8 +307,10 @@ export default class AlkesService {
         transaction
       );
 
+      Object.assign(alkes.dataValues, dataToUpdate);
+
       await transaction.commit();
-      return updatedAlkes;
+      return alkes;
     } catch (e) {
       await transaction.rollback();
       throw e;
@@ -444,6 +448,9 @@ export default class AlkesService {
         },
         transaction
       );
+      item.dataValues.jenis_stok_uuid = jenis_stok_alkes;
+      item.dataValues.harga_satuan = hargaSatuan;
+      item.jenis_stok_uuid = jenis_stok_alkes;
     }
     return totalHarga;
   }
