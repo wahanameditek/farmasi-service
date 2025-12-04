@@ -588,6 +588,38 @@ export default class PrescriptionService {
       req.no_invoice = Utils.generate4Code("INV");
       await PrescriptionRepository.editPrescription(req, transaction);
 
+      try {
+        const billingItems = updatedPrescription.obat.map((item) => {
+          const namaItem = item.is_compound
+            ? item.name || "Obat Racikan"
+            : item.item_medis?.name;
+
+          return {
+            nama_item: namaItem,
+            harga: Number(item.harga_jual || 0),
+            qty: Number(item.medication_qty),
+          };
+        });
+
+        const billingPayload = {
+          session_uuid: prescription.session_uuid,
+          type: "order_obat",
+          items: billingItems,
+        };
+
+        const billingUrl = `${REKAM_MEDIS_URL}/pelayanan/billing-layanan`;
+        await axiosInstance.post(billingUrl, billingPayload, {
+          headers: {
+            Authorization: req.token,
+          },
+        });
+      } catch (apiError) {
+        throw new InternalServerException(
+          "Gagal sinkronisasi ke Billing: " +
+            (apiError?.response?.data?.errors[0].message || apiError.message)
+        );
+      }0
+
       await transaction.commit();
       return updatedPrescription;
     } catch (e) {

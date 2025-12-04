@@ -10,6 +10,7 @@ import {
   SatuanModel,
 } from "@adameds/model-sdk/farmasi";
 import { uuidv7 } from "uuidv7";
+import NotfoundException from "../errors/notfound-exception.js";
 
 export default class StockMedisRepository {
   static async createRiwayatMutasi(data, transaction) {
@@ -156,7 +157,7 @@ export default class StockMedisRepository {
       lock: transaction.LOCK.UPDATE,
     });
     if (!stock) {
-      throw new NotFoundError(
+      throw new NotfoundException(
         `Stok batch ${req.stock_medis_uuid} tidak ditemukan.`
       );
     }
