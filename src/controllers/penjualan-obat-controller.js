@@ -8,7 +8,7 @@ export default class PenjualanObatController {
       const data = req.body;
       const result = await PenjualanObatService.create(data, author);
 
-      res.status(200).json(successResponse("Data berhasil disimpan"));
+      res.status(200).json(successResponse(`Data berhasil disimpan`, result));
     } catch (error) {
       nextFunction(error);
     }

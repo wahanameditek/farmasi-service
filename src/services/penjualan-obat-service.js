@@ -84,6 +84,7 @@ export default class PenjualanObatService {
         processedItems.push({
           stock_uuid: item.stock_uuid,
           item_medis_uuid: itemMedisUuid,
+          item_medis_name: itemMedisData.name,
           jenis_stok_uuid: stockDetail.item_medis_jenis_stok.jenis_stok_uuid,
           qty: item.qty,
           diskon: item.diskon || 0,
@@ -94,6 +95,7 @@ export default class PenjualanObatService {
           satuan_uuid: itemMedisData.satuan_penggunaan_uuid,
           satuan_name: itemMedisData.satuan_penggunaan?.name || null,
           exp_date: stockDetail.exp_date,
+          subtotal: (hargaSatuan - (item.diskon || 0)) * item.qty,
         });
       }
 
@@ -138,6 +140,9 @@ export default class PenjualanObatService {
 
         itemData.catatan_stok = catatanStok;
 
+        const { item_medis_name, satuan_name, subtotal, ...dbPayload } =
+          itemData;
+
         await PenjualanObatRepository.createOtcItem(itemData, transaction);
       }
 
@@ -149,8 +154,22 @@ export default class PenjualanObatService {
 
       await transaction.commit();
 
-      initialData.total_harga = totalHargaCalculated;
-      return initialData;
+      return {
+        ...initialData,
+        total_harga: totalHargaCalculated,
+        items: processedItems.map((item) => ({
+          uuid: item.uuid,
+          item_medis_uuid: item.item_medis_uuid,
+          item_medis_name: item.item_medis_name,
+          qty: item.qty,
+          satuan_uuid: item.satuan_uuid,
+          satuan_name: item.satuan_name,
+          harga_satuan: item.harga_satuan,
+          diskon: item.diskon,
+          subtotal: item.subtotal,
+          exp_date: item.exp_date,
+        })),
+      };
     } catch (error) {
       if (transaction) await transaction.rollback();
 
@@ -250,7 +269,10 @@ export default class PenjualanObatService {
 
   static async getAllWithoutPagination(req) {
     setRangeDate(req);
-    ZodValidator.validate(PenjualanObatValidation.GET_ALL_WITHOUT_PAGINATION, req);
+    ZodValidator.validate(
+      PenjualanObatValidation.GET_ALL_WITHOUT_PAGINATION,
+      req
+    );
     return await PenjualanObatRepository.getAllOtcWithoutPagination(req);
   }
 
