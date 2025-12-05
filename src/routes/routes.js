@@ -19,7 +19,7 @@ import RiwayatController from "../controllers/riwayat-controller.js";
 import ReportController from "../controllers/report-controller.js";
 
 const apiBase = process.env.API_BASE || "api";
-const apiVersion = process.env.API_VERSION || "v1";
+const apiVersion = process.env.API_VERSION || "v3";
 const baseUrl = `/${apiBase}/${apiVersion}/farmasi`;
 
 const routes = express.Router();
