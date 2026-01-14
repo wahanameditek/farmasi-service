@@ -2,7 +2,6 @@ import Pagination from "../helpers/pagination.js";
 import { Op } from "sequelize";
 import { toEpochDate } from "../helpers/date-helper.js";
 import { SatuanModel } from "@adameds/model-sdk/farmasi";
-import BadRequestException from "../errors/bad-request-exception.js";
 import NotfoundException from "../errors/notfound-exception.js";
 
 export default class DataMasterSatuanRepository {
@@ -19,8 +18,12 @@ export default class DataMasterSatuanRepository {
           [Op.is]: null,
         },
       },
-      order: [["created_at", "DESC"]],
+      order: [["created_at", "DESC"], ["uuid", "ASC"]],
     };
+
+     if (req.status) {
+       option.where.status = req.status;
+     }
 
     return Pagination.init(SatuanModel, req, option);
   }
@@ -77,9 +80,11 @@ export default class DataMasterSatuanRepository {
     });
   }
 
-  static async bulkCreate(data) {
-    return await SatuanModel.bulkCreate(data);
-  }
+ static bulkCreate(req) {
+     return SatuanModel.bulkCreate(req, {
+       individualHooks: true,
+     });
+   }
 
   static async getUuidesByCodes(codes, faskesUuid) {
     return await SatuanModel.findAll({

@@ -2,7 +2,7 @@ import PrescriptionRepository from "../repositories/prescription-repository.js";
 import PrescriptionValidation from "../validations/prescription-validation.js";
 import ZodValidator from "../validations/zod-validator.js";
 import BadRequestException from "../errors/bad-request-exception.js";
-import sequelizeInstance from "../configurations/sequelize-instance.js";
+import sequelizeInstance from "@adameds/model-sdk/instance";
 import DataMasterLokasiStokRepository from "../repositories/datamaster-lokasi-stok-repository.js";
 import InternalServerException from "../errors/internal-server-exception.js";
 import Utils from "../helpers/utils.js";
@@ -14,6 +14,7 @@ import StockMedisRepository from "../repositories/stock-medis-repository.js";
 import DataMasterItemMedisRepository from "../repositories/datamaster-item-medis-repository.js";
 import DataMasterBentukRacikanRepository from "../repositories/datamaster-bentuk-racikan-repository.js";
 import { NotfoundException } from "@adameds/model-sdk/exceptions";
+import PrescriptionHelper from "../helpers/prescriptionHelper.js";
 
 export default class PrescriptionService {
   static async getByUuid(uuid) {
@@ -22,79 +23,54 @@ export default class PrescriptionService {
       throw new BadRequestException("data tidak ditemukan");
     }
 
-    if (prescription.order_status === 1) {
-      prescription.dataValues.obat.forEach((item) => {
-        item.dataValues.jenis_stok_uuid = "";
-        item.dataValues.racikan.forEach((racikan) => {
-          racikan.dataValues.jenis_stok_uuid = "";
-        });
-      });
-    }
+    const formattedPrescription =
+      PrescriptionHelper.mapPrescription(prescription);
 
-    prescription.dataValues.is_chronic = false;
-    prescription.dataValues.is_compound = false;
-
-    prescription.dataValues.obat.forEach((item) => {
-      if (item.is_chronic) {
-        prescription.dataValues.is_chronic = true;
-      }
-
-      if (item.is_compound) {
-        prescription.dataValues.is_compound = true;
-      }
-    });
-
-    return prescription;
+    return formattedPrescription;
   }
 
   static async orderObat(req) {
     req.order_status = 1;
     const transaction = await sequelizeInstance.transaction();
-    console.log("req", req);
-    // generate no prescription
     req.no_resep = Utils.generate4Code("RSP");
 
-    // validate input
     ZodValidator.validate(PrescriptionValidation.CREATE_PRESCRIPTION, req);
     if (req.obat === null || req.obat === undefined) {
       throw new BadRequestException("'obat' tidak boleh kosong");
     }
 
-    // get default lokasi stok
-    const lokasiStocks = await DataMasterLokasiStokRepository.getAll({
-      faskes_uuid: req.faskes_uuid,
-      jenis_lokasi: "depo",
-      limit: 100,
-    });
-    console.log("lokasiStocks", lokasiStocks);
+    if (!req.lokasi_stok_uuid) {
+      const lokasiStocks = await DataMasterLokasiStokRepository.getAll({
+        faskes_uuid: req.faskes_uuid,
+        jenis_lokasi: "depo",
+        limit: 100,
+      });
 
-    if (!lokasiStocks) {
-      throw new InternalServerException("lokasi stok belum di set");
-    }
+      if (!lokasiStocks) {
+        throw new InternalServerException("lokasi stok belum di set");
+      }
 
-    const lokasi = lokasiStocks.data.find((item) =>
-      item.default_tujuan_order_permintaan.includes(
-        Utils.pelayananToJenisStockCode(req.jenis_pelayanan)
-      )
-    );
-
-    if (!lokasi) {
-      throw new InternalServerException(
-        `lokasi stok belum di set untuk pelayanan ${req.jenis_pelayanan}`
+      const lokasi = lokasiStocks.data.find((item) =>
+        item.default_tujuan_order_permintaan.includes(
+          Utils.pelayananToJenisStockCode(req.jenis_pelayanan)
+        )
       );
-    }
 
-    req.lokasi_stok_uuid = lokasi.uuid;
+      if (!lokasi) {
+        throw new InternalServerException(
+          `Lokasi stok default belum di set untuk pelayanan ${req.jenis_pelayanan}`
+        );
+      }
+
+      req.lokasi_stok_uuid = lokasi.uuid;
+    }
 
     try {
-      // create prescription
       const prescription = await PrescriptionRepository.createPrescription(
         req,
         transaction
       );
-      console.log("prescription from service", prescription);
       const prescription_uuid = prescription.dataValues.uuid;
-      prescription.dataValues.obat = [];
 
       // create prescription item
       for (const item of req.obat) {
@@ -112,35 +88,28 @@ export default class PrescriptionService {
             item,
             transaction
           );
-        prescription.dataValues.obat.push(prescription_item);
-        prescription_item.dataValues.racikan = [];
 
         // create prescription item racikan
         if (item.racikan !== null && item.racikan !== undefined) {
           for (const racikan of item.racikan) {
             ZodValidator.validate(
               PrescriptionValidation.CREATE_PRESCRIPTION_ITEM_RACIKAN,
-              item
+              racikan
             );
 
             racikan.faskes_uuid = req.faskes_uuid;
             racikan.prescription_item_uuid = prescription_item.dataValues.uuid;
 
-            const item_racikan =
-              await PrescriptionRepository.createPrescriptionItemRacikan(
-                racikan,
-                transaction
-              );
-            prescription_item.dataValues.racikan.push(item_racikan);
+            await PrescriptionRepository.createPrescriptionItemRacikan(
+              racikan,
+              transaction
+            );
           }
         }
       }
-      console.log("presception", prescription_uuid);
-      console.log("session", req.session_uuid);
+
       // insert into rekam medis
       try {
-        console.log("presception", prescription_uuid);
-        console.log("session", req.session_uuid);
         await axiosInstance.post(
           `${REKAM_MEDIS_URL}/rekam-medis/order-obat`,
           {
@@ -155,17 +124,14 @@ export default class PrescriptionService {
         );
       } catch (error) {
         if (error.response) {
-          console.error("error response rekam medis", error.response);
           throw new InternalServerException(
             "[SERVER REKAM MEDIS]: " + error.response.data.message
           );
         } else if (error.request) {
-          console.error("error response rekam medis", error.response);
           throw new InternalServerException(
             "Tidak ada respons dari server rekam medis"
           );
         } else {
-          console.error("error response rekam medis", error.response);
           throw new InternalServerException(
             "Kesalahan saat menyiapkan permintaan rekam medis"
           );
@@ -247,6 +213,152 @@ export default class PrescriptionService {
       throw new BadRequestException("data tidak ditemukan");
     }
     return result;
+  }
+
+  static async editSisaObat(data, prescription_item_uuid) {
+    const validatedData = ZodValidator.validate(
+      PrescriptionValidation.EDIT_SISA_OBAT,
+      data
+    );
+
+    const transaction = await sequelizeInstance.transaction();
+    try {
+      const originalData =
+        await PrescriptionRepository.getPrescriptionItemByUuid(
+          prescription_item_uuid,
+          transaction
+        );
+
+      if (!originalData) {
+        throw new NotfoundException("prescription item tidak ditemukan.");
+      }
+
+      const jumlahPermintaan = originalData.dataValues.medication_qty;
+
+      if (validatedData.sisa_qty_order > jumlahPermintaan) {
+        throw new BadRequestException(
+          "jumlah sisa tidak boleh melebihi permintaan"
+        );
+      }
+
+      await PrescriptionRepository.editSisaObat(
+        prescription_item_uuid,
+        validatedData,
+        transaction
+      );
+
+      await transaction.commit();
+    } catch (error) {
+      await transaction.rollback();
+      throw error;
+    }
+  }
+
+  static async substituteItem(data, author) {
+    if (!data.penanggungjawab_subtitusi) {
+      data.penanggungjawab_subtitusi = author.username;
+    }
+
+    const validatedData = ZodValidator.validate(
+      PrescriptionValidation.SUBSTITUTE_PRESCRIPTION_ITEM,
+      data
+    );
+
+    const transaction = await sequelizeInstance.transaction();
+
+    try {
+      const originalItem =
+        await PrescriptionRepository.getPrescriptionItemByUuid(
+          validatedData.prescription_item_uuid,
+          transaction
+        );
+
+      if (!originalItem) {
+        throw new NotfoundException(
+          "Item resep yang akan diganti tidak ditemukan."
+        );
+      }
+
+      const hargaBaruData = await DataMasterItemMedisRepository.getPrice({
+        item_medis_uuid: validatedData.item_medis_uuid,
+        jenis_stok_uuid: validatedData.jenis_stok_uuid,
+      });
+
+      let fixHargaSatuan = 0;
+      if (
+        hargaBaruData &&
+        hargaBaruData.detail_harga &&
+        hargaBaruData.detail_harga.length > 0
+      ) {
+        fixHargaSatuan = hargaBaruData.detail_harga[0].harga_jual || 0;
+      }
+
+      const fixHargaTotal = fixHargaSatuan * validatedData.medication_qty;
+
+      const substitutionLogData = {
+        prescription_uuid: originalItem.prescription_uuid,
+        prescription_item_uuid: originalItem.uuid,
+        faskes_uuid: originalItem.faskes_uuid,
+        item_medis_uuid: validatedData.item_medis_uuid,
+        jenis_stok_uuid: validatedData.jenis_stok_uuid,
+        harga_satuan: fixHargaSatuan,
+        medication_qty: validatedData.medication_qty,
+        medication_dose_qty: validatedData.medication_dose_qty,
+        medication_dose_satuan_uuid: validatedData.medication_dose_satuan_uuid,
+        medication_period: validatedData.medication_period,
+
+        aturan_pakai_uuid: validatedData.aturan_pakai_uuid,
+        cara_pakai_uuid: validatedData.cara_pakai_uuid,
+        route: validatedData.route,
+
+        is_chronic: validatedData.is_chronic,
+        alasan_subtitusi: validatedData.alasan_subtitusi,
+        penanggungjawab_subtitusi: author.username,
+        catatan: validatedData.catatan,
+        is_substitution: true,
+      };
+
+      await PrescriptionRepository.createSubstitutionLog(
+        substitutionLogData,
+        transaction
+      );
+
+      const updateItemData = {
+        item_medis_uuid: validatedData.item_medis_uuid,
+        jenis_stok_uuid: validatedData.jenis_stok_uuid,
+        harga_satuan: fixHargaSatuan,
+        harga_total: fixHargaTotal,
+
+        medication_qty: validatedData.medication_qty,
+        medication_dose_qty: validatedData.medication_dose_qty,
+        medication_dose_satuan_uuid: validatedData.medication_dose_satuan_uuid,
+        medication_period: validatedData.medication_period,
+
+        aturan_pakai_uuid: validatedData.aturan_pakai_uuid,
+        cara_pakai_uuid: validatedData.cara_pakai_uuid,
+        route: validatedData.route,
+        is_chronic: validatedData.is_chronic,
+        catatan: validatedData.catatan,
+
+        is_substitution: true,
+      };
+
+      await PrescriptionRepository.updatePrescriptionItem(
+        originalItem.uuid,
+        updateItemData,
+        transaction
+      );
+
+      await transaction.commit();
+      return {
+        prescription_item_uuid: originalItem.uuid,
+        item_medis_uuid: validatedData.item_medis_uuid,
+        message: "Substitusi berhasil dilakukan",
+      };
+    } catch (error) {
+      await transaction.rollback();
+      throw error;
+    }
   }
 
   static async updatePrescription(req) {
@@ -361,33 +473,64 @@ export default class PrescriptionService {
   }
 
   static async updateVerifikasi(req) {
-    ZodValidator.validate(PrescriptionValidation.UPDATE_VERIFIKASI, req);
+    const validatedData = ZodValidator.validate(
+      PrescriptionValidation.UPDATE_VERIFIKASI,
+      req
+    );
 
     const transaction = await sequelizeInstance.transaction();
 
-    await this.statusLessThan(req.uuid, 2);
-
-    // get konfigurasi harga
-    const konfigurasiHarga = await KonfigurasiHargaService.get(req);
-
-    // get all prescription item
-    const prescription = await PrescriptionRepository.getByUuid(req.uuid);
-
-    const mutasiItems = [];
-
     try {
+      await this.statusLessThan(req.uuid, 2);
+
+      const konfigurasiHarga = await KonfigurasiHargaService.get(req);
+      const prescription = await PrescriptionRepository.getByUuid(req.uuid);
+      if (!prescription) {
+        throw new NotFoundError("Data resep tidak ditemukan.");
+      }
+
+      const itemStockMap = new Map(
+        validatedData.items?.map((i) => [i.item_uuid, i.jenis_stok_uuid]) || []
+      );
+
+      const racikanStockMap = new Map(
+        validatedData.racikan_items?.map((r) => [
+          r.racikan_uuid,
+          r.jenis_stok_uuid,
+        ]) || []
+      );
+
       req.total_harga = await this.setPriceInPrescription(
         prescription,
         konfigurasiHarga,
+        itemStockMap,
+        racikanStockMap,
         transaction
       );
 
-      // loop for reduce stock
-      for (const obat of prescription.obat) {
+      const updatedPrescription = await PrescriptionRepository.getByUuid(
+        req.uuid,
+        transaction
+      );
+
+      for (const obat of updatedPrescription.obat) {
         let usedStock;
+
+        const baseMutasiData = {
+          faskes_uuid: req.faskes_uuid,
+          petugas: req.petugas_verifikasi,
+          kode_referensi: updatedPrescription.no_resep,
+          keterangan_prefix: `Verifikasi Resep: ${updatedPrescription.no_resep}`,
+        };
 
         if (obat.is_compound) {
           for (const racikan of obat.racikan) {
+            if (!racikan.jenis_stok_uuid) {
+              throw new InternalServerException(
+                `Jenis stok untuk racikan ${racikan.uuid} gagal disimpan.`
+              );
+            }
+
             usedStock = await StockMedisRepository.reduceQuantity(
               {
                 item_medis_uuid: racikan.item_medis_uuid,
@@ -397,22 +540,21 @@ export default class PrescriptionService {
                 name: racikan.item_medis?.name,
                 lokasi_stok_uuid: prescription.lokasi_stok_uuid,
               },
+              {
+                ...baseMutasiData,
+                item_uuid: racikan.item_medis_uuid,
+                jenis_stok_uuid: racikan.jenis_stok_uuid,
+              },
               transaction
             );
-
-            for (const stock of usedStock) {
-              mutasiItems.push({
-                item_uuid: racikan.item_medis_uuid,
-                exp_date: stock.expired_date,
-                stok_awal: stock.stock_before,
-                stok_mutasi: stock.stock_before - stock.quantity,
-                jenis_stok_uuid: racikan.item_medis_uuid,
-                lokasi_stok_uuid: prescription.lokasi_stok_uuid,
-                type: "defisit",
-              });
-            }
           }
         } else {
+          if (!obat.jenis_stok_uuid) {
+            throw new InternalServerException(
+              `Jenis stok untuk item ${obat.uuid} gagal disimpan.`
+            );
+          }
+
           usedStock = await StockMedisRepository.reduceQuantity(
             {
               item_medis_uuid: obat.item_medis_uuid,
@@ -422,84 +564,68 @@ export default class PrescriptionService {
               metode_pemotongan_stok: konfigurasiHarga.metode_pemotongan_stok,
               name: obat.item_medis?.name,
             },
+            {
+              ...baseMutasiData,
+              item_uuid: obat.item_medis_uuid,
+              jenis_stok_uuid: obat.jenis_stok_uuid,
+            },
             transaction
           );
-
-          for (const stock of usedStock) {
-            mutasiItems.push({
-              item_uuid: obat.item_medis_uuid,
-              exp_date: stock.expired_date,
-              stok_awal: stock.stock_before,
-              stok_mutasi: stock.stock_before - stock.quantity,
-              jenis_stok_uuid: obat.jenis_stok_uuid,
-              lokasi_stok_uuid: prescription.lokasi_stok_uuid,
-              type: "defisit",
-            });
-          }
         }
 
         const prescriptionItem = {
           uuid: obat.uuid,
           stok_medis_uuides: usedStock,
         };
-
-        // update prescription item
         await PrescriptionRepository.editPrescriptionItem(
           prescriptionItem,
           transaction
         );
       }
 
-      // update prescription
       req.order_status = 3;
       req.waktu_verifikasi = toEpochDate(new Date());
       req.no_invoice = Utils.generate4Code("INV");
       await PrescriptionRepository.editPrescription(req, transaction);
 
-      // region UPLOAD TO INVENTORY
-      // try {
-      //   console.log(mutasiItems);
-      //   await axiosInstance.post(
-      //     `${INVENTORY_URL}/mutasi`,
-      //     {
-      //       sumber_mutasi: "pelayanan",
-      //       with_check_stock: true,
-      //       code: prescription.dataValues.no_resep,
-      //       keterangan: {
-      //         description: "Resep Dokter",
-      //       },
-      //       items: mutasiItems,
-      //     },
-      //     {
-      //       headers: {
-      //         Authorization: req.token,
-      //       },
-      //     }
-      //   );
-      // } catch (error) {
-      //   if (error.response) {
-      //     throw new InternalServerException(
-      //       "[SERVER INVENTORY]: " + error.response.data.message
-      //     );
-      //   } else if (error.request) {
-      //     throw new InternalServerException(
-      //       "Tidak ada respons dari server inventory"
-      //     );
-      //   } else {
-      //     throw new InternalServerException(
-      //       "Kesalahan saat menyiapkan permintaan inventory"
-      //     );
-      //   }
-      // }
-      // endregion
+      try {
+        const billingItems = updatedPrescription.obat.map((item) => {
+          const namaItem = item.is_compound
+            ? item.name || "Obat Racikan"
+            : item.item_medis?.name;
+
+          return {
+            nama_item: namaItem,
+            harga: Number(item.harga_jual || 0),
+            qty: Number(item.medication_qty),
+          };
+        });
+
+        const billingPayload = {
+          session_uuid: prescription.session_uuid,
+          type: "order_obat",
+          items: billingItems,
+        };
+
+        const billingUrl = `${REKAM_MEDIS_URL}/pelayanan/billing-layanan`;
+        await axiosInstance.post(billingUrl, billingPayload, {
+          headers: {
+            Authorization: req.token,
+          },
+        });
+      } catch (apiError) {
+        throw new InternalServerException(
+          "Gagal sinkronisasi ke Billing: " +
+            (apiError?.response?.data?.errors[0].message || apiError.message)
+        );
+      }0
 
       await transaction.commit();
+      return updatedPrescription;
     } catch (e) {
       await transaction.rollback();
       throw e;
     }
-
-    return prescription;
   }
 
   static async updateSiapDiserahkan(req) {
@@ -515,7 +641,7 @@ export default class PrescriptionService {
   static async batalSiapDiserahkan(req) {
     ZodValidator.validate(PrescriptionValidation.BATAL_DISERAHKAN, req);
     await this.statusLessThan(req.uuid, 5);
-    req.order_status = 4;
+    req.order_status = 3;
     return await PrescriptionRepository.editPrescription(req);
   }
 
@@ -538,33 +664,21 @@ export default class PrescriptionService {
     ZodValidator.validate(PrescriptionValidation.GET_ALL, req);
     const rawData = await PrescriptionRepository.getAllPrescription(req);
 
+    const formattedData = PrescriptionHelper.mapPrescriptionList(rawData);
+
     let resep_masuk = [];
     let obat_disiapkan = [];
     let penyerahan_obat = [];
 
-    for (const resep of rawData) {
-      if (resep.obat) {
-        for (const obat of resep.obat) {
-          if (obat.is_chronic) {
-            resep.dataValues.is_chronic = true;
-          }
+    for (const resep of formattedData) {
+      const resepData = resep.dataValues || resep;
 
-          if (obat.is_compound) {
-            resep.dataValues.is_compound = true;
-          }
-
-          resep.dataValues.obat = undefined;
-        }
-      }
-
-      resep.dataValues.patient = resep.patient?.name ?? "-";
-
-      if (resep.order_status === 1 || resep.order_status === 2) {
-        resep_masuk.push(resep);
-      } else if (resep.order_status === 3) {
-        obat_disiapkan.push(resep);
-      } else if (resep.order_status === 4) {
-        penyerahan_obat.push(resep);
+      if (resepData.order_status === 1 || resepData.order_status === 2) {
+        resep_masuk.push(resepData);
+      } else if (resepData.order_status === 3) {
+        obat_disiapkan.push(resepData);
+      } else if (resepData.order_status === 4) {
+        penyerahan_obat.push(resepData);
       }
     }
 
@@ -588,6 +702,8 @@ export default class PrescriptionService {
   static async setPriceInPrescription(
     prescription,
     konfigurasiHarga,
+    itemStockMap,
+    racikanStockMap,
     transaction
   ) {
     let totalHarga = 0;
@@ -600,34 +716,33 @@ export default class PrescriptionService {
             jenis_stok_uuid: racikan.jenis_stok_uuid,
           });
 
-          if (hargaItem === null) {
+          if (
+            hargaItem === null ||
+            !hargaItem.detail_harga ||
+            hargaItem.detail_harga.length === 0
+          ) {
             throw new BadRequestException(
-              `harga item medis ${racikan.item_medis.name} tidak ditemukan`
+              `Harga item medis ${racikan.item_medis?.name} tidak ditemukan`
             );
           }
 
-          if (konfigurasiHarga.metode_hpp === "avg") {
-            // TODO : REMOVE THIS ?? 0 AFTER HARGA ITEM SETTED UP IN INVENTORY
-            racikan.dataValues.harga_satuan =
-              hargaItem.detail_harga[0]?.dataValues.harga_avg ?? 0;
-          } else {
-            // TODO : REMOVE THIS ?? 0 AFTER HARGA ITEM SETTED UP IN INVENTORY
-            racikan.dataValues.harga_satuan =
-              hargaItem.detail_harga[0]?.dataValues.harga_terakhir ?? 0;
-          }
+          const hargaSatuan =
+            konfigurasiHarga.metode_hpp === "avg"
+              ? hargaItem.detail_harga[0].dataValues.harga_avg ?? 0
+              : hargaItem.detail_harga[0].dataValues.harga_terakhir ?? 0;
 
-          totalHarga += racikan.harga_satuan * racikan.medication_qty;
+          totalHarga += hargaSatuan * racikan.medication_qty;
 
           await PrescriptionRepository.editPrescriptionItemRacikan(
             {
               uuid: racikan.uuid,
-              harga_satuan: racikan.harga_satuan,
+              harga_satuan: hargaSatuan,
+              jenis_stok_uuid: racikan.jenis_stok_uuid,
             },
             transaction
           );
         }
 
-        // set tarif price
         const tarif = await DataMasterBentukRacikanRepository.getByUuid(
           item.bentuk_racikan_uuid
         );
@@ -661,28 +776,28 @@ export default class PrescriptionService {
           jenis_stok_uuid: item.jenis_stok_uuid,
         });
 
-        if (hargaItem === null) {
+        if (
+          hargaItem === null ||
+          !hargaItem.detail_harga ||
+          hargaItem.detail_harga.length === 0
+        ) {
           throw new BadRequestException(
-            `harga item medis ${item.item_medis.name} tidak ditemukan`
+            `Harga item medis ${item.item_medis?.name} tidak ditemukan (item: ${item.item_medis_uuid}, stok: ${item.jenis_stok_uuid})`
           );
         }
 
-        if (konfigurasiHarga.metode_hpp === "avg") {
-          // TODO : REMOVE THIS ?? 0 AFTER HARGA ITEM SETTED UP IN INVENTORY
-          item.dataValues.harga_satuan =
-            hargaItem.detail_harga?.[0]?.dataValues.harga_avg ?? 0;
-        } else {
-          // TODO : REMOVE THIS ?? 0 AFTER HARGA ITEM SETTED UP IN INVENTORY
-          item.dataValues.harga_satuan =
-            hargaItem.detail_harga?.[0]?.dataValues.harga_terakhir ?? 0;
-        }
+        const hargaSatuan =
+          konfigurasiHarga.metode_hpp === "avg"
+            ? hargaItem.detail_harga[0].dataValues.harga_avg ?? 0
+            : hargaItem.detail_harga[0].dataValues.harga_terakhir ?? 0;
 
-        totalHarga += item.harga_satuan * item.medication_qty;
+        totalHarga += hargaSatuan * item.medication_qty;
 
         await PrescriptionRepository.editPrescriptionItem(
           {
             uuid: item.uuid,
-            harga_satuan: item.harga_satuan,
+            harga_satuan: hargaSatuan,
+            jenis_stok_uuid: item.jenis_stok_uuid,
           },
           transaction
         );

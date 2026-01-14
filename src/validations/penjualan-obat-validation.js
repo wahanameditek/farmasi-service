@@ -7,7 +7,6 @@ export default class PenjualanObatValidation {
     dokter_pemberi_resep: z.string().min(1, required),
     nama_pembeli: z.string().min(1, required),
     no_hp: z.string().min(1, required),
-    tanggal_pembelian: z.number().min(1, required),
     no_transaksi: z.string().min(1, required),
   });
 
@@ -23,6 +22,12 @@ export default class PenjualanObatValidation {
   });
 
   static GET_ALL = z.object({
+    status: z.string().min(1, required),
+    start_date: z.number(),
+    end_date: z.number(),
+  });
+
+  static GET_ALL_WITHOUT_PAGINATION = z.object({
     status: z.string().min(1, required),
     start_date: z.number(),
     end_date: z.number(),

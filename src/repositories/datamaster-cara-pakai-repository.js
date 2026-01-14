@@ -23,8 +23,15 @@ export default class DataMasterCaraPakaiRepository {
           [Op.is]: null,
         },
       },
-      order: [["created_at", "DESC"]],
+      order: [
+        ["created_at", "DESC"],
+        ["uuid", "ASC"],
+      ],
     };
+
+     if (req.status) {
+       option.where.status = req.status;
+     }
 
     return Pagination.init(CaraiPakaiModel, req, option);
   }
@@ -78,7 +85,9 @@ export default class DataMasterCaraPakaiRepository {
     });
   }
 
-  static async bulkCreate(data) {
-    return await CaraiPakaiModel.bulkCreate(data);
-  }
+  static bulkCreate(req) {
+      return CaraiPakaiModel.bulkCreate(req, {
+        individualHooks: true,
+      });
+    }
 }

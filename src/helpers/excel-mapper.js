@@ -6,8 +6,8 @@ export default class ExcelMapper {
       if (
         !item["Kode Satuan*"] ||
         !item["Nama Satuan*"] ||
-        !item["Satuan Dosis*"] ||
-        !item["Editable*"]
+        !item["Satuan Dosis*"]
+        // !item["Editable*"]
       ) {
         throw new BadRequestException("data tidak lengkap atau kunci salah");
       }
@@ -17,14 +17,14 @@ export default class ExcelMapper {
       item.name = item["Nama Satuan*"] || "";
       item.status = true;
       item.satuan_dosis = item["Satuan Dosis*"] === "Aktif" ? true : false;
-      item.editable = item["Editable*"] === "Aktif" ? true : false;
+      item.editable = true;
 
       item.code = item.code.toUpperCase();
 
       delete item["Kode Satuan*"];
       delete item["Nama Satuan*"];
       delete item["Satuan Dosis*"];
-      delete item["Editable*"];
+      // delete item["Editable*"];
       delete item["No"];
     });
 

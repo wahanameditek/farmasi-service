@@ -1,6 +1,6 @@
 import ZodValidator from "../validations/zod-validator.js";
 import PenjualanObatValidation from "../validations/penjualan-obat-validation.js";
-import sequelizeInstance from "../configurations/sequelize-instance.js";
+import sequelizeInstance from "@adameds/model-sdk/instance";
 import PenjualanObatRepository from "../repositories/penjualan-obat-repository.js";
 import Utils from "../helpers/utils.js";
 import { setRangeDate, toEpochDate } from "../helpers/date-helper.js";
@@ -8,15 +8,9 @@ import StockMedisRepository from "../repositories/stock-medis-repository.js";
 import KonfigurasiHargaRepository from "../repositories/konfigurasi-harga-repository.js";
 import DataMasterItemMedisRepository from "../repositories/datamaster-item-medis-repository.js";
 import BadRequestException from "../errors/bad-request-exception.js";
-import axiosInstance from "../configurations/axios-instance.js";
-import { INVENTORY_URL, REKAM_MEDIS_URL } from "../helpers/constants.js";
 import InternalServerException from "../errors/internal-server-exception.js";
 import { uuidv7 } from "uuidv7";
 import NotfoundException from "../errors/notfound-exception.js";
-import {
-  ItemPenjualanObatModel,
-  PenjualanObatModel,
-} from "@adameds/model-sdk/farmasi";
 
 export default class PenjualanObatService {
   static async create(data, author, token) {
@@ -24,9 +18,9 @@ export default class PenjualanObatService {
 
     const faskesUuid = author.faskesUuid;
     let transaction;
-    let inventoryReducedItems = [];
 
     try {
+      transaction = await sequelizeInstance.transaction();
       const stockUuids = data.items.map((item) => item.stock_uuid);
       if (stockUuids.length === 0) {
         throw new BadRequestException("Item obat tidak ditemukan di stok.");
@@ -39,7 +33,6 @@ export default class PenjualanObatService {
       const stockMap = new Map(
         stockDetails.map((stock) => [stock.uuid, stock])
       );
-
       const penjualanUuid = uuidv7();
       const konfigurasiHarga = await KonfigurasiHargaRepository.get(faskesUuid);
 
@@ -75,9 +68,13 @@ export default class PenjualanObatService {
             itemMedisJenisStokUuid,
             konfigurasiHarga.metode_hpp === "avg"
           );
-        if (!hargaInfo) {
+        if (
+          !hargaInfo ||
+          hargaInfo.dataValues.harga === null ||
+          hargaInfo.dataValues.harga === undefined
+        ) {
           throw new BadRequestException(
-            `Harga untuk item medis ${itemMedisUuid} tidak ditemukan.`
+            `Harga (avg/terakhir) untuk item medis ${itemMedisData.name} (UUID: ${itemMedisUuid}) tidak ditemukan di database.`
           );
         }
         const hargaSatuan = hargaInfo.dataValues.harga;
@@ -87,6 +84,7 @@ export default class PenjualanObatService {
         processedItems.push({
           stock_uuid: item.stock_uuid,
           item_medis_uuid: itemMedisUuid,
+          item_medis_name: itemMedisData.name,
           jenis_stok_uuid: stockDetail.item_medis_jenis_stok.jenis_stok_uuid,
           qty: item.qty,
           diskon: item.diskon || 0,
@@ -97,6 +95,7 @@ export default class PenjualanObatService {
           satuan_uuid: itemMedisData.satuan_penggunaan_uuid,
           satuan_name: itemMedisData.satuan_penggunaan?.name || null,
           exp_date: stockDetail.exp_date,
+          subtotal: (hargaSatuan - (item.diskon || 0)) * item.qty,
         });
       }
 
@@ -104,72 +103,76 @@ export default class PenjualanObatService {
         ...data,
         uuid: penjualanUuid,
         total_item: processedItems.length,
+        tanggal_pembelian: toEpochDate(new Date()),
         total_harga: totalHargaCalculated,
         status: "belum_lunas",
         faskes_uuid: faskesUuid,
         items: undefined,
       };
 
-      const reduceApiCalls = processedItems.map((item) => {
-        const payload = {
-          jenis_stok_uuid: item.jenis_stok_uuid,
-          item_uuid: item.item_medis_uuid,
-          quantity: item.qty,
-          lokasi_stok_uuid: data.lokasi_stok_uuid,
-          sumber_mutasi: "pelayanan",
-          kode_referensi: initialData.no_transaksi,
-        };
-        return axiosInstance.post(
-          `${INVENTORY_URL}/inventory/stok/reduce`,
-          payload,
-          {
-            headers: { Authorization: token },
-          }
-        );
-      });
-
-      await Promise.all(reduceApiCalls);
-      inventoryReducedItems = processedItems;
-
       transaction = await sequelizeInstance.transaction();
 
-      await PenjualanObatRepository.createOtc(initialData, transaction);
+      const penjualan = await PenjualanObatRepository.createOtc(
+        initialData,
+        transaction
+      );
 
       for (const itemData of processedItems) {
+        const mutasiData = {
+          faskes_uuid: faskesUuid,
+          petugas: author.username,
+          kode_referensi: initialData.no_transaksi,
+          keterangan_prefix: `Penjualan OTC: ${initialData.no_transaksi}`,
+        };
+
+        const catatanStok = await StockMedisRepository.reduceQuantity(
+          {
+            item_medis_uuid: itemData.item_medis_uuid,
+            jenis_stok_uuid: itemData.jenis_stok_uuid,
+            quantity: itemData.qty,
+            metode_pemotongan_stok: konfigurasiHarga.metode_pemotongan_stok,
+            name: itemData.name,
+            lokasi_stok_uuid: penjualan.lokasi_stok_uuid,
+          },
+          mutasiData,
+          transaction
+        );
+
+        itemData.catatan_stok = catatanStok;
+
+        const { item_medis_name, satuan_name, subtotal, ...dbPayload } =
+          itemData;
+
         await PenjualanObatRepository.createOtcItem(itemData, transaction);
       }
 
+      await PenjualanObatRepository.updateOtc(
+        { total_harga: totalHargaCalculated },
+        penjualanUuid,
+        transaction
+      );
+
       await transaction.commit();
 
-      return initialData;
+      return {
+        ...initialData,
+        total_harga: totalHargaCalculated,
+        items: processedItems.map((item) => ({
+          uuid: item.uuid,
+          item_medis_uuid: item.item_medis_uuid,
+          item_medis_name: item.item_medis_name,
+          qty: item.qty,
+          satuan_uuid: item.satuan_uuid,
+          satuan_name: item.satuan_name,
+          harga_satuan: item.harga_satuan,
+          diskon: item.diskon,
+          subtotal: item.subtotal,
+          exp_date: item.exp_date,
+        })),
+      };
     } catch (error) {
       if (transaction) await transaction.rollback();
 
-      if (inventoryReducedItems.length > 0) {
-        try {
-          const compensationPayload = {
-            sumber_mutasi: "pelayanan",
-            kode_referensi: data.no_transaksi,
-            items: inventoryReducedItems.map((item) => ({
-              item_uuid: item.item_medis_uuid,
-              lokasi_stok_uuid: data.lokasi_stok_uuid,
-              jenis_stok_uuid: item.jenis_stok_uuid,
-              quantity: item.qty,
-              exp_date: item.exp_date || null,
-              harga_satuan: item.harga_satuan || 0,
-            })),
-          };
-          axiosInstance.post(
-            `${INVENTORY_URL}"/inventory/stok/increase"`,
-            compensationPayload,
-            {
-              headers: { Authorization: token },
-            }
-          );
-        } catch (compError) {
-          console.error("Compensation error:", compError);
-        }
-      }
       throw error;
     }
   }
@@ -178,6 +181,8 @@ export default class PenjualanObatService {
     ZodValidator.validate(PenjualanObatValidation.BATAL_OTC, data);
 
     const { uuid, alasan_batal } = data;
+    const faskesUuid = author.faskesUuid;
+    const petugas = author.username;
     let transaction;
     let penjualanDibatalkan;
 
@@ -194,7 +199,6 @@ export default class PenjualanObatService {
           `Penjualan obat dengan UUID ${uuid} tidak ditemukan.`
         );
       }
-
       if (penjualan.status !== "belum_lunas") {
         throw new BadRequestException(
           `Penjualan obat tidak dapat dibatalkan karena statusnya sudah '${penjualan.status}'.`
@@ -203,30 +207,33 @@ export default class PenjualanObatService {
 
       penjualanDibatalkan = penjualan;
 
-      console.info(
-        `Mengembalikan stok lokal untuk penjualan ${penjualan.no_transaksi}...`
-      );
-
       const addStockPromises = [];
+
       for (const item of penjualan.items) {
         if (item.catatan_stok && Array.isArray(item.catatan_stok)) {
           for (const catatan of item.catatan_stok) {
             if (catatan.stock_medis_uuid && catatan.quantity) {
+              const mutasiData = {
+                faskes_uuid: faskesUuid,
+                petugas: petugas,
+                kode_referensi: `${penjualan.no_transaksi}-CANCEL`,
+                keterangan_prefix: `Pembatalan Penjualan OTC: ${penjualan.no_transaksi}`,
+                item_uuid: item.item_medis.uuid,
+                jenis_stok_uuid: item.jenis_stok.uuid,
+                lokasi_stok_uuid: penjualan.lokasi_stok.uuid,
+              };
               addStockPromises.push(
-                StockMedisRepository.addQuantity(catatan, transaction)
+                StockMedisRepository.addQuantity(
+                  catatan,
+                  mutasiData,
+                  transaction
+                )
               );
             }
           }
-        } else {
-          console.warn(
-            `Tidak ada/format catatan_stok salah untuk item ${item.uuid}, stok lokal mungkin tidak dikembalikan.`
-          );
         }
       }
       await Promise.all(addStockPromises);
-      console.info(
-        `Stok lokal berhasil dikembalikan (jika ada catatan valid).`
-      );
 
       const dataUpdate = {
         status: "cancel",
@@ -244,98 +251,13 @@ export default class PenjualanObatService {
       }
 
       await transaction.commit();
-      console.info(
-        `Penjualan obat ${penjualanDibatalkan.no_transaksi} berhasil dibatalkan di sistem lokal.`
-      );
-    } catch (dbError) {
+
+      return penjualanDibatalkan;
+    } catch (error) {
       if (transaction) await transaction.rollback();
-      console.error(
-        `Gagal membatalkan penjualan obat ${uuid} di database lokal:`,
-        dbError
-      );
-      throw dbError;
+      throw error;
     }
-    try {
-      const increasePayload = {
-        sumber_mutasi: "pelayanan",
-        kode_referensi: `${penjualanDibatalkan.no_transaksi}`,
-        items: penjualanDibatalkan.items.map((item) => ({
-          item_uuid: item.item_medis.uuid,
-          lokasi_stok_uuid: penjualanDibatalkan.lokasi_stok.uuid,
-          jenis_stok_uuid: item.jenis_stok.uuid,
-          quantity: item.qty,
-          exp_date: item.exp_date || "2026-04-03",
-          harga_satuan: item.harga_satuan || 0,
-        })),
-      };
-      console.log("Increase Payload:", increasePayload);
-
-      if (increasePayload.items.length > 0) {
-        await axiosInstance.post(
-          `${INVENTORY_URL}/inventory/stok/increase`,
-          increasePayload,
-          {
-            headers: { Authorization: token },
-          }
-        );
-        console.warn(
-          `Penambahan stok (pembatalan) di Inventory untuk ${penjualanDibatalkan.no_transaksi} BERHASIL.`
-        );
-      } else {
-        console.warn(
-          `Tidak ada item valid untuk penambahan stok di Inventory pada pembatalan ${penjualanDibatalkan.no_transaksi}.`
-        );
-      }
-    } catch (apiError) {
-      console.error(
-        `!!! KRITIS: Pembatalan lokal berhasil, TAPI GAGAL mengembalikan stok di Inventory untuk ${penjualanDibatalkan.no_transaksi}:`,
-        apiError.response?.data || apiError.message
-      );
-    }
-
-    return penjualanDibatalkan;
   }
-
-  // static async batalOtc(req) {
-
-  //   const transaction = await sequelizeInstance.transaction();
-
-  //   try {
-  //     ZodValidator.validate(PenjualanObatValidation.BATAL_OTC, req);
-  //     req.status = "cancel";
-  //     await PenjualanObatRepository.updateOtc(req);
-
-  //     // bring back the stock
-  //     const items = await PenjualanObatRepository.getAllCatatanStok(req);
-  //     const mutasiItems = [];
-
-  //     for (const item of items) {
-  //       if (item.catatan_stok) {
-  //         for (const catatan of item.catatan_stok) {
-  //           const stockMedis = await StockMedisRepository.addQuantity(
-  //             catatan,
-  //             transaction
-  //           );
-
-  //           mutasiItems.push({
-  //             item_uuid: item.item_medis_uuid,
-  //             exp_date: stockMedis.exp_date,
-  //             stok_awal: stockMedis.sisa_stok,
-  //             stok_mutasi: stockMedis.sisa_stok + catatan.quantity,
-  //             jenis_stok_uuid: item.jenis_stok_uuid,
-  //             lokasi_stok_uuid: stockMedis.lokasi_stok_uuid,
-  //             type: "surplus",
-  //           });
-  //         }
-  //       }
-  //     }
-
-  //     await transaction.commit();
-  //   } catch (e) {
-  //     await transaction.rollback();
-  //     throw e;
-  //   }
-  // }
 
   static async getAll(req) {
     setRangeDate(req);
@@ -343,6 +265,15 @@ export default class PenjualanObatService {
     ZodValidator.validate(PenjualanObatValidation.GET_ALL, req);
 
     return await PenjualanObatRepository.getAllOtc(req);
+  }
+
+  static async getAllWithoutPagination(req) {
+    setRangeDate(req);
+    ZodValidator.validate(
+      PenjualanObatValidation.GET_ALL_WITHOUT_PAGINATION,
+      req
+    );
+    return await PenjualanObatRepository.getAllOtcWithoutPagination(req);
   }
 
   static async getByUuid(req) {

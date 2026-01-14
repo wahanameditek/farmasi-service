@@ -19,8 +19,15 @@ export default class DataMasterAturanPakaiRepository {
           [Op.is]: null,
         },
       },
-      order: [["created_at", "DESC"]],
+      order: [
+        ["created_at", "DESC"],
+        ["uuid", "ASC"],
+      ],
     };
+
+     if (req.status) {
+       option.where.status = req.status;
+     }
 
     return Pagination.init(AturanPakaiModel, req, option);
   }
@@ -68,6 +75,8 @@ export default class DataMasterAturanPakaiRepository {
   }
 
   static bulkCreate(req) {
-    return AturanPakaiModel.bulkCreate(req);
+    return AturanPakaiModel.bulkCreate(req, {
+      individualHooks: true,
+    });
   }
 }

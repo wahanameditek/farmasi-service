@@ -3,7 +3,7 @@ import DatamasterValidation from "../validations/datamaster-validation.js";
 import ZodValidator from "../validations/zod-validator.js";
 import ConversionRepository from "../repositories/conversion-repository.js";
 import { uuidv7 } from "uuidv7";
-import sequelizeInstance from "../configurations/sequelize-instance.js";
+import sequelizeInstance from "@adameds/model-sdk/instance";
 import InternalServerException from "../errors/internal-server-exception.js";
 import KonfigurasiHargaRepository from "../repositories/konfigurasi-harga-repository.js";
 import BadRequestException from "../errors/bad-request-exception.js";
@@ -13,8 +13,7 @@ import DatamasterBentukSediaanRepository from "../repositories/datamaster-bentuk
 import DataMasterManufactureRepository from "../repositories/datamaster-manufacture-repository.js";
 import DataMasterKategoriObatRepository from "../repositories/datamaster-kategori-obat-repository.js";
 import DataMasterJenisStokRepository from "../repositories/datamaster-jenis-stok-repository.js";
-import { HargaItemModel } from "@adameds/model-sdk/farmasi";
-import { Op } from "sequelize";
+import NotfoundException from "../errors/notfound-exception.js";
 
 export default class DatamasterItemMedisService {
   static async create(req) {
@@ -177,6 +176,10 @@ export default class DatamasterItemMedisService {
     return await DataMasterItemMedisRepository.getAll(req);
   }
 
+  static async getItemMedisJenisStok(req){
+    return await DataMasterItemMedisRepository.getItemMedisJenisStoks(req);
+  }
+
   static async delete(req) {
     ZodValidator.validate(DatamasterValidation.DELETE_SATUAN, req);
     return await DataMasterItemMedisRepository.delete(req);
@@ -185,6 +188,10 @@ export default class DatamasterItemMedisService {
   static async getConversions(req) {
     ZodValidator.validate(DatamasterValidation.GET_CONVERSIONS, req);
     return await ConversionRepository.getAll(req);
+  }
+
+  static async getAllConversions(req) {
+    return await ConversionRepository.getAllConversions(req);
   }
 
   static async getAllWithoutPagination(req) {
@@ -205,7 +212,7 @@ export default class DatamasterItemMedisService {
     );
 
     if (!results) {
-      throw new NotFoundError(
+      throw new NotfoundException(
         `Data Item Medis Jenis Stok dengan UUID ${req.item_medis_jenis_stok_uuid} tidak ditemukan.`
       );
     }

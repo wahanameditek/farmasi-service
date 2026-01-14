@@ -2,6 +2,7 @@ import DatamasterItemMedisService from "../services/datamaster-item-medis-servic
 import successResponse from "../responses/success-response.js";
 import Utils from "../helpers/utils.js";
 import DatamasterSatuanService from "../services/datamaster-satuan-service.js";
+import BadRequestException from "../errors/bad-request-exception.js";
 
 export default class DatamasterItemMedisController {
   static async create(req, res, nextFunction) {
@@ -44,6 +45,25 @@ export default class DatamasterItemMedisController {
     }
   }
 
+  static async getItemMedisJenisStok(req, res, nextFunction){
+    try {
+      req.query.faskes_uuid = req.author.faskesUuid;
+      const result = await DatamasterItemMedisService.getItemMedisJenisStok(
+        req.query
+      );
+      res
+        .status(200)
+        .json(
+          successResponse(
+            "Data berhasil ditampilkan",
+            result
+          )
+        );
+    } catch (error) {
+      nextFunction(error);
+    }
+  }
+
   static async delete(req, res, nextFunction) {
     try {
       const { uuid } = req.params;
@@ -62,6 +82,19 @@ export default class DatamasterItemMedisController {
       const data = await DatamasterItemMedisService.getConversions(req.query);
       res.status(200).json(successResponse("Data berhasil ditampilkan", data));
     } catch (error) {
+      nextFunction(error);
+    }
+  }
+
+  static async getAllConversions(req, res, nextFunction) {
+    try {
+      req.query.faskes_uuid = req.author.faskesUuid;
+      const data = await DatamasterItemMedisService.getAllConversions(
+        req.query
+      );
+      res.status(200).json(successResponse("Data berhasil ditampilkan", data));
+    }
+    catch (error) {
       nextFunction(error);
     }
   }

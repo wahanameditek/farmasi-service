@@ -19,7 +19,7 @@ import RiwayatController from "../controllers/riwayat-controller.js";
 import ReportController from "../controllers/report-controller.js";
 
 const apiBase = process.env.API_BASE || "api";
-const apiVersion = process.env.API_VERSION || "v1";
+const apiVersion = process.env.API_VERSION || "v3";
 const baseUrl = `/${apiBase}/${apiVersion}/farmasi`;
 
 const routes = express.Router();
@@ -276,6 +276,10 @@ routes.delete(
 );
 
 // DATAMASTER - ITEM MEDIS
+routes.get(
+  `${baseUrl}/datamaster/item-medis/jenis-stok`,
+  DatamasterItemMedisController.getItemMedisJenisStok
+);
 routes.post(
   `${baseUrl}/datamaster/item-medis`,
   DatamasterItemMedisController.create
@@ -284,7 +288,7 @@ routes.put(
   `${baseUrl}/datamaster/item-medis/:uuid`,
   DatamasterItemMedisController.update
 );
-routes.post(
+routes.get(
   `${baseUrl}/datamaster/item-medis/all`,
   DatamasterItemMedisController.getAll
 );
@@ -309,6 +313,10 @@ routes.get(
   DatamasterItemMedisController.getConversions
 );
 routes.get(
+  `${baseUrl}/datamaster/item-medis/conversions`,
+  DatamasterItemMedisController.getAllConversions
+);
+routes.get(
   `${baseUrl}/datamaster/item-medis/without-pagination`,
   DatamasterItemMedisController.getAllWithoutPagination
 );
@@ -317,11 +325,23 @@ routes.get(
   DatamasterItemMedisController.getAvailableJenisStok
 );
 
+
 // KONFIGURASI HARGA
 routes.get(
   `${baseUrl}/datamaster/konfig-harga`,
   KonfigurasiHargaController.get
 );
+
+routes.get(
+  `${baseUrl}/datamaster/harga-item`,
+  KonfigurasiHargaController.getHargaItem
+);
+
+routes.get(
+  `${baseUrl}/datamaster/harga-item/:uuid`,
+  KonfigurasiHargaController.getHargaItemByUuid
+);
+
 routes.put(
   `${baseUrl}/datamaster/konfig-harga`,
   KonfigurasiHargaController.update
@@ -341,7 +361,12 @@ routes.delete(
   PrescriptionController.deleteObat
 );
 routes.get(`${baseUrl}/prescriptions/fpo`, PrescriptionController.getForFpo);
+routes.patch(`${baseUrl}/prescriptions/:prescription_item_uuid`, PrescriptionController.editSisaObat);
 routes.get(`${baseUrl}/prescriptions/:uuid`, PrescriptionController.getByUuid);
+routes.put(
+  `${baseUrl}/prescriptions/substitution`,
+  PrescriptionController.substituteItem
+);
 routes.put(
   `${baseUrl}/prescriptions/:uuid`,
   PrescriptionController.updatePrescription
@@ -392,6 +417,7 @@ routes.put(
   PrescriptionController.updateJenisStokItem
 );
 
+
 // PENJUALAN OBAT
 routes.post(`${baseUrl}/penjualan-obat`, PenjualanObatController.create);
 routes.put(
@@ -399,6 +425,7 @@ routes.put(
   PenjualanObatController.batalOtc
 );
 routes.get(`${baseUrl}/penjualan-obat`, PenjualanObatController.getAll);
+routes.get(`${baseUrl}/penjualan-obat/all`, PenjualanObatController.getAllWithoutPagination);
 routes.get(`${baseUrl}/penjualan-obat/code`, PenjualanObatController.getCode);
 routes.get(
   `${baseUrl}/penjualan-obat/:uuid`,

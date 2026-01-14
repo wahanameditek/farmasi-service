@@ -8,12 +8,28 @@ export default class PrescriptionController {
       req.body.dokter_order = req.author.username;
       req.body.token = req.get("Authorization");
 
-      const result = await PrescriptionService.orderObat(req.body);
+      await PrescriptionService.orderObat(req.body);
 
-      res.status(200).json(successResponse("Data berhasil disimpan", result));
+      res.status(200).json(successResponse("Data berhasil disimpan"));
     } catch (error) {
       nextFunction(error);
     }
+  }
+
+  static async editSisaObat(req, res, nextFunction){
+     try {
+       const data = req.body;
+       const prescription_item_uuid = req.params.prescription_item_uuid;
+       const result = await PrescriptionService.editSisaObat(
+         data,
+         prescription_item_uuid
+       );
+       res
+         .status(200)
+         .json(successResponse("Sisa obat berhasil diubah", result));
+     } catch (error) {
+       nextFunction(error);
+     }
   }
 
   static async addObat(req, res, nextFunction) {
@@ -45,6 +61,19 @@ export default class PrescriptionController {
         .status(200)
         .json(successResponse("Data berhasil ditampilkan", result));
     } catch (error) {
+      nextFunction(error);
+    }
+  }
+
+  static async substituteItem(req, res, nextFunction) {
+    try{
+      const data = req.body;
+      const author = req.author;
+      const result = await PrescriptionService.substituteItem(data, author);
+      res
+        .status(200)
+        .json(successResponse("Data berhasil disubstitusi", result));
+    }catch(error){
       nextFunction(error);
     }
   }

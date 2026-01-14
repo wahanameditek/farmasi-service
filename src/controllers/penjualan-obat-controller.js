@@ -8,7 +8,21 @@ export default class PenjualanObatController {
       const data = req.body;
       const result = await PenjualanObatService.create(data, author);
 
-      res.status(200).json(successResponse("Data berhasil disimpan"));
+      res.status(200).json(successResponse(`Data berhasil disimpan`, result));
+    } catch (error) {
+      nextFunction(error);
+    }
+  }
+
+  static async getAllWithoutPagination(req, res, nextFunction) {
+    try {
+      req.query.faskes_uuid = req.author.faskesUuid;
+      const result = await PenjualanObatService.getAllWithoutPagination(
+        req.query
+      );
+      res
+        .status(200)
+        .json(successResponse("Data berhasil ditampilkan", result));
     } catch (error) {
       nextFunction(error);
     }
@@ -36,7 +50,7 @@ export default class PenjualanObatController {
 
       res
         .status(200)
-        .json(successResponse("Penjualan obat berhasil dibatalkan", result));
+        .json(successResponse("Penjualan obat berhasil dibatalkan"));
     } catch (error) {
       nextFunction(error);
     }

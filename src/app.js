@@ -4,8 +4,6 @@ import routes from "./routes/routes.js";
 import errorMiddleware from "./middlewares/error-middleware.js";
 import authorizationSdk from "@adameds/authorization-sdk";
 import efp from "express-fileupload";
-import { dbSeeder } from "./seeders/db-seeder.js";
-import MODELMERGE from "./models/model-synchronize.js";
 import morgan from "morgan";
 
 const APPLICATION_PORT = process.env.APPLICATION_PORT;
@@ -34,7 +32,7 @@ const authConfig = {
 
 
 app.use(
-  morgan(":method :url :status :res[content-length] - :response-time ms")
+  morgan("dev")
 );
 
 app.use(express.json());
@@ -48,8 +46,8 @@ app.listen(APPLICATION_PORT, APPLICATION_HOST, async () => {
     // for (const model of MODELMERGE) {
     //     await model.sync({ alter: false, force: true });
     // }
-    //
-    // await dbSeeder();
+    
+    //await dbSeeder();
   } catch (error) {
     console.error("Failed to synchronize the database:", error);
   }
